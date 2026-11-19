@@ -8,8 +8,8 @@ It changes the tree it lies in, in place: tools/os_build.py runs it in a copy of
 "0x<new>"}) is what os_port.py and a person settled (docs/methods.md, "Moving the work to another firmware version").
 This tool:
 
-  - writes every mapped address anew in module/, linker/, tools/pack_build.py (the room) and the profile, including
-    an address an assembly source loads as two halves;
+  - writes every mapped address anew in module/, linker/, tools/pack_build.py (the room), the recipes' marks and the
+    profile, including an address an assembly source loads as two halves;
   - keeps of the profile's places and tables only the groups named, gives each place its sum from the target file, and
     checks each trampoline's count of bytes against the target's instructions;
   - gives the profile the target's SHA-256, size, count of records and version, and the loader its OS_ID.
@@ -94,6 +94,13 @@ def main():
             if f == 'build_m4_loader.cpp':
                 n = re.sub(r'(static const u32 OS_ID = )0x[0-9a-f]+u;', r'\g<1>0x%08xu;' % struct.unpack('<I', bytes.fromhex(sha)[:4])[0], n)
             if n != t: open(p, 'w').write(n)
+
+    for f in sorted(os.listdir(os.path.join(ROOT, 'packs'))):   # a recipe's marks name places of its table
+        p = os.path.join(ROOT, 'packs', f)
+        if not f.endswith('.json'): continue
+        t = open(p).read()
+        n = re.sub(r'("site":\s*")(0x[0-9a-fA-F]+)"', lambda m: m.group(1) + ('0x%08x' % amap[int(m.group(2), 16)] if int(m.group(2), 16) in amap else m.group(2)) + '"', t)
+        if n != t: open(p, 'w').write(n)
 
     p = os.path.join(ROOT, 'tools', 'pack_build.py')          # the room a pack is linked for
     t = open(p).read(); n = rewrite_text(t, amap, {}, 'pack_build.py')

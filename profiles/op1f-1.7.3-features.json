@@ -874,6 +874,69 @@
    "sum": "0xa744ef38",
    "group": "fx train",
    "name": "In the saving of an instrument: the call that writes a drum sound's file."
+  },
+  {
+   "address": "0x11a04334",
+   "length": 8,
+   "sum": "0x1e2c99c6",
+   "group": "lfo",
+   "name": "In the synth's audio stage, inside the loop over the voices, before a voice's envelope is made: the load of a buffer's address."
+  },
+  {
+   "address": "0x11a045c0",
+   "length": 8,
+   "sum": "0xef535c8c",
+   "group": "lfo",
+   "name": "In the synth's audio stage, inside the loop over the voices, before a voice's level is applied: the load of an address."
+  },
+  {
+   "address": "0x11a04d16",
+   "length": 8,
+   "sum": "0x349e40c1",
+   "group": "lfo",
+   "name": "In the synth's audio stage, where a voice begins a new note: the call that starts the voice's LFO anew."
+  },
+  {
+   "address": "0x8f007a08",
+   "length": 8,
+   "sum": "0x349e40c1",
+   "group": "lfo",
+   "name": "Where the synth gives a new note to a voice: the call that starts the voice's LFO anew."
+  },
+  {
+   "address": "0x8f007bd6",
+   "length": 8,
+   "sum": "0x349e40c1",
+   "group": "lfo",
+   "name": "Where the synth starts a note on several voices: the call that starts a voice's LFO anew."
+  },
+  {
+   "address": "0x840101fc",
+   "length": 4,
+   "sum": "0x01a23c82",
+   "group": "sidechain",
+   "name": "A word in the signal flow controller's table: its key-down handler."
+  },
+  {
+   "address": "0x84010200",
+   "length": 4,
+   "sum": "0x7eeb5374",
+   "group": "sidechain",
+   "name": "A word in the signal flow controller's table: its handler for a key pressed with shift."
+  },
+  {
+   "address": "0x84010204",
+   "length": 4,
+   "sum": "0x6424bb53",
+   "group": "sidechain",
+   "name": "A word in the signal flow controller's table: its key-up handler."
+  },
+  {
+   "address": "0x84010208",
+   "length": 4,
+   "sum": "0xc9f1010d",
+   "group": "sidechain",
+   "name": "A word in the signal flow controller's table: its knob handler."
   }
  ],
  "image": [
@@ -1704,6 +1767,130 @@
      "form": "call",
      "target": "op1f_patch_save_drum_stub",
      "does": "A call to our stub, which adds the slot's effect train and LFOs to what is written and then makes the firmware's call."
+    }
+   ]
+  },
+  {
+   "file": "module/build_l3_lfo_table.s",
+   "part": "lfo",
+   "symbol": "op1f_boot_table",
+   "entries": [
+    {
+     "address": "0x11a052b4",
+     "form": "call",
+     "target": "op1f_lfo_alone_fx",
+     "does": "Only when the pack `fx train` is away: a call to our stub, which runs our LFOs on the sound's effect and then does the load."
+    },
+    {
+     "address": "0x84013834",
+     "form": "word",
+     "target": "op1f_lfo_alone_key_down",
+     "does": "Only when the pack `fx train` is away: ours deals with the keys of the LFO page and hands every other key to the firmware's handler."
+    },
+    {
+     "address": "0x84013838",
+     "form": "word",
+     "target": "op1f_lfo_alone_key_shift",
+     "does": "Only when the pack `fx train` is away: ours deals with the keys of the LFO page and hands every other key to the firmware's handler."
+    },
+    {
+     "address": "0x8401383c",
+     "form": "word",
+     "target": "op1f_lfo_alone_key_up",
+     "does": "Only when the pack `fx train` is away: ours deals with the keys of the LFO page and hands every other key to the firmware's handler."
+    },
+    {
+     "address": "0x84013840",
+     "form": "word",
+     "target": "op1f_lfo_alone_encoder",
+     "does": "Only when the pack `fx train` is away: ours deals with the knobs of the LFO page and hands every other turn to the firmware's handler."
+    },
+    {
+     "address": "0x11a04334",
+     "form": "call",
+     "target": "op1f_lfo4_env_stub",
+     "does": "A call to our stub, which runs our LFOs for the voice (their part at the envelope) and then does the load."
+    },
+    {
+     "address": "0x11a045c0",
+     "form": "call",
+     "target": "op1f_lfo4_eng_stub",
+     "does": "A call to our stub, which runs our LFOs for the voice (their part at the sound engine) and then does the load."
+    },
+    {
+     "address": "0x11a04d16",
+     "form": "call",
+     "target": "op1f_lfo4_reset_synth",
+     "does": "A call to ours, which makes the firmware's call and then starts our LFOs anew for the same voice."
+    },
+    {
+     "address": "0x8f007a08",
+     "form": "call",
+     "target": "op1f_lfo4_reset_synth",
+     "does": "A call to ours, which makes the firmware's call and then starts our LFOs anew for the same voice."
+    },
+    {
+     "address": "0x8f007bd6",
+     "form": "call",
+     "target": "op1f_lfo4_reset_synth",
+     "does": "A call to ours, which makes the firmware's call and then starts our LFOs anew for the same voice."
+    }
+   ]
+  },
+  {
+   "file": "module/build_l3_sidechain_table.s",
+   "part": "sidechain",
+   "symbol": "op1f_boot_table",
+   "entries": [
+    {
+     "address": "0x11a0825e",
+     "form": "call",
+     "target": "op1f_duck_read_block",
+     "does": "Only when the pack `8 tracks` is away: a call to ours, which runs the sidechain around the firmware's call."
+    },
+    {
+     "address": "0x8c0c1db8",
+     "form": "call",
+     "target": "op1f_duck_json_set",
+     "does": "Only when the pack `8 tracks` is away: a call to ours, which makes the firmware's call and then stores the sidechain's settings under a name of our own."
+    },
+    {
+     "address": "0x8c0c348c",
+     "form": "jump",
+     "target": "op1f_duck_json_load",
+     "room": "op1f_duck_json_load_room",
+     "copies": 8,
+     "does": "Only when the pack `8 tracks` is away: a jump to ours, which lets the firmware's function run (through a trampoline) and then reads the sidechain's settings back."
+    },
+    {
+     "address": "0x8fc35738",
+     "form": "call",
+     "target": "op1f_duck_vu",
+     "does": "Only when the pack `8 tracks` is away: a call to ours, which makes the firmware's call and then draws the sidechain's page."
+    },
+    {
+     "address": "0x840101fc",
+     "form": "word",
+     "target": "op1f_duck_key_down",
+     "does": "Ours deals with the keys of the sidechain's page; the firmware's own handling runs for every other key."
+    },
+    {
+     "address": "0x84010200",
+     "form": "word",
+     "target": "op1f_duck_key_shift",
+     "does": "Ours: shift and the mixer key change between the sidechain's page and the firmware's signal flow screen."
+    },
+    {
+     "address": "0x84010204",
+     "form": "word",
+     "target": "op1f_duck_key_up",
+     "does": "Ours deals with the keys of the sidechain's page; the firmware's own handling runs for every other key."
+    },
+    {
+     "address": "0x84010208",
+     "form": "word",
+     "target": "op1f_duck_encoder",
+     "does": "Ours: the knobs set the sidechain's source, amount, hold and release, and four more values with shift."
     }
    ]
   }

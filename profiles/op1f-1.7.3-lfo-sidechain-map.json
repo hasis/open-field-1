@@ -1,0 +1,62 @@
+{
+ "about": [
+  "Where the addresses that the packs 'lfo' and 'sidechain' name in OS 1.7.0+0 stand in OS 1.7.3+0, beyond those profiles/op1f-1.7.3-map.json and profiles/op1f-1.7.3-features-map.json already hold: the places of their tables and every address their sources name in code. No byte of the firmware is in this file: an address of 1.7.0 and the address of the same place in 1.7.3, nothing else.",
+  "Made as the features map was: each place's surroundings matched with the address-carrying instructions masked, each function or variable ported through the code that calls or loads it, tables of function pointers matched through their ported entries (docs/methods.md, 'Moving the work to another firmware version'). Every entry has two independent checks that agree; every place of the two tables was held against the map: the instructions under each change are the same in both files and every address they carry agrees with the maps. The places the two packs make only when '8 tracks' or 'fx train' is away are those packs' places and stand in the features map.",
+  "tools/os_build.py --packs 'lfo,sidechain' uses it beside the other two. Built on a computer only: not yet run on a unit."
+ ],
+ "from": {
+  "firmware_version": "1.7.0+0",
+  "stock_sha256": "f97775d61eda503f28c1712013017c80acd894c5890f57b1f45a680163465833"
+ },
+ "to": {
+  "firmware_version": "1.7.3+0",
+  "stock_sha256": "d134eb1ac7ad88e8370d988329cd5d7419f016005b1d269034f9cf7166fad0ec",
+  "stock_bytes": 2079016
+ },
+ "groups": [
+  "lfo",
+  "sidechain"
+ ],
+ "map": {
+  "0x802678c": "0x80267ac",
+  "0x80267f8": "0x8026818",
+  "0x80269f4": "0x8026a14",
+  "0x8026aa4": "0x8026ac4",
+  "0x11902dd0": "0x11902dd0",
+  "0x11904404": "0x11904404",
+  "0x11904714": "0x11904714",
+  "0x11905aa8": "0x11905aa8",
+  "0x11a04304": "0x11a04334",
+  "0x11a04590": "0x11a045c0",
+  "0x11a04ce6": "0x11a04d16",
+  "0x84010058": "0x840101fc",
+  "0x8401005c": "0x84010200",
+  "0x84010060": "0x84010204",
+  "0x84010064": "0x84010208",
+  "0x840122b4": "0x84012458",
+  "0x84026b5c": "0x84026dc8",
+  "0x840adb80": "0x840addec",
+  "0x840adb8c": "0x840addf8",
+  "0x840adca8": "0x840adf14",
+  "0x840ade0c": "0x840ae078",
+  "0x840adfb4": "0x840ae220",
+  "0x840ae118": "0x840ae384",
+  "0x840ae2ac": "0x840ae518",
+  "0x8490c4c0": "0x8490c8fc",
+  "0x8d4f2934": "0x8d4f3a54",
+  "0x8d4f2b64": "0x8d4f3c84",
+  "0x8d4f2bec": "0x8d4f3d0c",
+  "0x8d503148": "0x8d504308",
+  "0x8d5032d6": "0x8d504496",
+  "0x8d503694": "0x8d504854",
+  "0x8d508b30": "0x8d509cf0",
+  "0x8d509f3e": "0x8d50b0fe",
+  "0x8d50a224": "0x8d50b3e4",
+  "0x8d50a520": "0x8d50b6e0",
+  "0x8d50b928": "0x8d50cae8",
+  "0x8d50c100": "0x8d50d2c0",
+  "0x8d50cd08": "0x8d50dec8",
+  "0x8f006848": "0x8f007a08",
+  "0x8f006a16": "0x8f007bd6"
+ }
+}

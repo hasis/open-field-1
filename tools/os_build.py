@@ -16,14 +16,15 @@ The sources name addresses of OS 1.7.0. For another version, this tool:
 
 With --check it writes nothing back and answers 0 when what it built is what the checkout holds.
 
-With --packs '8 tracks,fx train' it also moves those feature packs, from profiles/op1f-<os>-features-map.json beside
-the base map: their tables are made from the target's profile and the packs built with the base's tools. The profile
-is then written back as profiles/op1f-<os>-features.json (the one without the packs stays as it is), and the packs go
-to --packs-out, a folder outside the checkout: none is written into builder/. The other feature packs do not move:
-they name addresses no map holds. Nothing of the
+With --packs '8 tracks,fx train,lfo,sidechain' it also moves those feature packs, from the pack maps
+profiles/op1f-<os>-*-map.json beside the base map (each names its packs under "groups"; all of them are joined, since a
+later map reuses the entries of an earlier one): their tables are made from the target's profile and the packs built
+with the base's tools. The profile is then written back as profiles/op1f-<os>-features.json (the one without the packs
+stays as it is), and the packs go to --packs-out, a folder outside the checkout: none is written into builder/. A pack
+no map names does not move. Nothing of the
 firmware goes into the checkout: the profile holds addresses and sums, the map addresses only. Standard library only.
 """
-import argparse, filecmp, hashlib, json, os, shutil, subprocess, sys
+import argparse, filecmp, glob, hashlib, json, os, shutil, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COPY = ('tools', 'module', 'linker', 'packs', 'profiles', 'builder', 'build.json', 'pictures')
@@ -72,13 +73,15 @@ def main():
     packs = [p for p in a.packs.split(',') if p]
     maps, groups, tables = ['--map', mpath], 'loader,image,base', list(TABLES)
     if packs:
-        fpath = os.path.join(ROOT, 'profiles', 'op1f-%s-features-map.json' % a.os)
-        fdoc = json.load(open(fpath))
-        if fdoc['to']['stock_sha256'] != sha: raise SystemExit('os_build: %s is for another file' % os.path.relpath(fpath, ROOT))
+        held = set()
+        for fpath in sorted(glob.glob(os.path.join(ROOT, 'profiles', 'op1f-%s-*-map.json' % a.os))):
+            fdoc = json.load(open(fpath))
+            if fdoc['to']['stock_sha256'] != sha: raise SystemExit('os_build: %s is for another file' % os.path.relpath(fpath, ROOT))
+            maps += ['--map', fpath]; held.update(fdoc['groups'])
         for p in packs:
-            if p not in fdoc['groups']: raise SystemExit("os_build: no map holds the pack '%s'" % p)
+            if p not in held: raise SystemExit("os_build: no map holds the pack '%s'" % p)
             tables += [s for s in json.load(open(os.path.join(ROOT, 'packs', p + '.json')))['sources'] if s.startswith('module/build_l3_') and s.endswith('_table.s')]
-        maps += ['--map', fpath]; groups += ',' + ','.join(packs)
+        groups += ',' + ','.join(packs)
     out_lines = run(py + ['tools/os_retarget.py'] + maps + ['--groups', groups, '--target', a.target, '--version', doc['to']['firmware_version']], work).splitlines()
     print('\n'.join(l for l in out_lines if l.startswith(('target', 'copies'))))
     prof = 'profiles/op1f-1.7.0.json'                           # the copy's profile: rewritten for the target, under the name its tools know
