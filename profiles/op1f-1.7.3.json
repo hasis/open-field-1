@@ -1,0 +1,310 @@
+{
+ "schema": 2,
+ "id": "op1f-1.7.3",
+ "device": "OP-1 Field",
+ "firmware_version": "1.7.3+0",
+ "cpu": "bf703",
+ "about": [
+  "Where open-field changes OS 1.7.0+0 of the OP-1 Field, and nothing else: no byte of the firmware is in this file.",
+  "stock_sha256 is the SHA-256 of the firmware file an owner copies off their own unit; every address below belongs to that one file.",
+  "patches: each place once. address and length say where it is; sum is the CRC-32 of the firmware's own bytes there, by which the loader knows the place before it changes it; name says in our words what stands there; group is the part of open-field that uses it (image: changed in the file by the builder; every other: changed in the running firmware at the start).",
+  "tables: for the loader and for each pack, which function of ours goes to which place. form: a word of data, a call, a jump, or the load of an address. room and copies: the loader copies that many bytes of the instructions the change displaces from the running firmware into the room and puts a jump back behind them. An entry has a sum of its own when its trampoline copies more bytes than the place is long.",
+  "image: what the builder changes in the firmware file itself, before anything runs. kind imm32: the number an instruction loads at that address becomes new_imm. kind call: a call of the function target, which is in the loader, over length bytes. module_base and reserved_bytes are the room for our code. entry is the address the file's first record names, and heap_fill_base and heap_fill_bytes are the file's record of zeros that the room lies in: the builder looks for all three in an owner's file before it changes anything. builder/write-manifest.mjs makes the builder's manifest from these and from a built loader. The loader is our small piece inside the firmware file; the base is the pack base.pack, a file on the unit.",
+  "The table sources in module/ are made from this file by tools/table_build.py, and docs/changes.md by tools/change_list.py."
+ ],
+ "stock_sha256": "d134eb1ac7ad88e8370d988329cd5d7419f016005b1d269034f9cf7166fad0ec",
+ "stock_bytes": 2079016,
+ "stock_records": 313,
+ "entry": "0x11a00000",
+ "module_base": "0x8d2e4234",
+ "reserved_bytes": 2097152,
+ "heap_fill_base": "0x8c0e4234",
+ "heap_fill_bytes": 20971520,
+ "patches": [
+  {
+   "address": "0x8d4e4260",
+   "length": 8,
+   "sum": "0x9403a020",
+   "group": "image",
+   "name": "The size the firmware gives its application heap at the start."
+  },
+  {
+   "address": "0x8c0b4358",
+   "length": 8,
+   "sum": "0x2263a65f",
+   "group": "image",
+   "name": "In the start-up, right behind the step that mounts the disk: the load of an address for the call that follows."
+  },
+  {
+   "address": "0x8490fc4c",
+   "length": 4,
+   "sum": "0xbb0cdc26",
+   "group": "loader",
+   "name": "A word in the table of the disk mode's root folder: the function that answers a folder's name with what that folder does."
+  },
+  {
+   "address": "0x8fcafc0a",
+   "length": 8,
+   "sum": "0x7edd457d",
+   "group": "loader",
+   "name": "In the function that builds the disk mode's folder tree: the call that makes the last of the firmware's own folders, with the step behind it."
+  },
+  {
+   "address": "0x8c0b43e4",
+   "length": 8,
+   "sum": "0x420d32d0",
+   "group": "loader",
+   "name": "In the start-up, where the version text is drawn on the start screen: the load of the frame buffer's address."
+  },
+  {
+   "address": "0x8c0d8ff4",
+   "length": 8,
+   "sum": "0x5e40e0a1",
+   "group": "base",
+   "name": "Where the audio start-up registers the handler of an audio block: the load of the handler's address."
+  },
+  {
+   "address": "0x8c0caaa8",
+   "length": 8,
+   "sum": "0x5e40e0a1",
+   "group": "base",
+   "name": "Where the loopback controller registers the handler of an audio block, the first of two places: the load of the handler's address."
+  },
+  {
+   "address": "0x8c0cacd0",
+   "length": 8,
+   "sum": "0x5e40e0a1",
+   "group": "base",
+   "name": "Where the loopback controller registers the handler of an audio block, the second of two places: the load of the handler's address."
+  },
+  {
+   "address": "0x8fc8ab7c",
+   "length": 8,
+   "sum": "0x9558751d",
+   "group": "base",
+   "name": "The entry of the picture loader, which loads a screen's picture by its file name."
+  },
+  {
+   "address": "0x8401384c",
+   "length": 4,
+   "sum": "0x3f5d9762",
+   "group": "base",
+   "name": "A word in the synth controller's table: the function that says which screen to show."
+  },
+  {
+   "address": "0x8400ea54",
+   "length": 4,
+   "sum": "0xdc4cd6b6",
+   "group": "base",
+   "name": "A word in the drum controller's table: the function that says which screen to show."
+  },
+  {
+   "address": "0x8c0b1904",
+   "length": 8,
+   "sum": "0xc1091572",
+   "group": "base",
+   "name": "In the display thread's frame loop: the call of the firmware's own work of a frame before the draw."
+  },
+  {
+   "address": "0x8c0b1914",
+   "length": 8,
+   "sum": "0x0fbfa31c",
+   "group": "base",
+   "name": "In the display thread's frame loop: the call that draws the screens."
+  },
+  {
+   "address": "0x8c0b1ae8",
+   "length": 8,
+   "sum": "0x16ecb7df",
+   "group": "base",
+   "name": "The start of the function that hands a key that goes down to the mode shown."
+  },
+  {
+   "address": "0x8c0b1b58",
+   "length": 8,
+   "sum": "0x6e415f42",
+   "group": "base",
+   "name": "The start of the function that hands a key that goes down while shift is held to the mode shown."
+  },
+  {
+   "address": "0x8c0b1b8c",
+   "length": 8,
+   "sum": "0x6e415f42",
+   "group": "base",
+   "name": "The start of the function that hands a key that comes up to the mode shown."
+  },
+  {
+   "address": "0x8c0b1c00",
+   "length": 8,
+   "sum": "0xe4c2b241",
+   "group": "base",
+   "name": "In the function that hands a knob's turn to the mode shown: the call right behind its own bookkeeping of the knob."
+  },
+  {
+   "address": "0x8c0b2578",
+   "length": 8,
+   "sum": "0xcb4e35d8",
+   "group": "base",
+   "name": "In the function that asks which screen is to show: the load right behind the mode's answer, where the screen's number is in hand."
+  },
+  {
+   "address": "0x8c0b1936",
+   "length": 8,
+   "sum": "0x712953dc",
+   "group": "base",
+   "name": "In the display thread's frame loop: the call that writes the frame buffer out of the cache before it is shown."
+  }
+ ],
+ "image": [
+  {
+   "address": "0x8d4e4260",
+   "kind": "imm32",
+   "new_imm": "0x01200000",
+   "does": "The builder makes it 2 MiB smaller. The memory that is left over is where our code is loaded."
+  },
+  {
+   "address": "0x8c0b4358",
+   "kind": "call",
+   "length": 8,
+   "target": "op1f_boot_stub",
+   "does": "A call to our start-up stub, which runs the loader (it looks for pack files and makes their changes) and then does the load."
+  }
+ ],
+ "tables": [
+  {
+   "file": "module/build_l1_base_table.s",
+   "part": "loader",
+   "symbol": "op1f_base_table",
+   "entries": [
+    {
+     "address": "0x8490fc4c",
+     "form": "word",
+     "target": "op1f_base_root_child",
+     "does": "Ours answers for the folder `packs`, asks a pack that has folders of its own (`fx`, `lfo`), and hands every other name to the firmware's function."
+    },
+    {
+     "address": "0x8fcafc0a",
+     "form": "call",
+     "target": "op1f_base_populate_stub",
+     "does": "A call to our stub, which makes the firmware's folder as before, then the folder `packs` with the pack files in it, then the folders a pack has of its own."
+    }
+   ]
+  },
+  {
+   "file": "module/build_l1_base_text_table.s",
+   "part": "loader",
+   "symbol": "op1f_base_text_table",
+   "entries": [
+    {
+     "address": "0x8c0b43e4",
+     "form": "call",
+     "target": "op1f_base_text_stub",
+     "does": "A call to our stub, which does the load and puts words behind the version text: open-field and the release base.pack offers, or that the unit starts as stock."
+    }
+   ]
+  },
+  {
+   "file": "module/build_m2_base_table.s",
+   "part": "base",
+   "symbol": "op1f_boot_table",
+   "entries": [
+    {
+     "address": "0x8c0d8ff4",
+     "form": "load",
+     "target": "op1f_audio_handler",
+     "does": "The address becomes our wrapper's. It measures the time an audio block takes and calls the firmware's handler."
+    },
+    {
+     "address": "0x8c0caaa8",
+     "form": "load",
+     "target": "op1f_audio_handler",
+     "does": "The address becomes our wrapper's, as at the audio start-up."
+    },
+    {
+     "address": "0x8c0cacd0",
+     "form": "load",
+     "target": "op1f_audio_handler",
+     "does": "The address becomes our wrapper's, as at the audio start-up."
+    },
+    {
+     "address": "0x8fc8ab7c",
+     "form": "jump",
+     "target": "op1f_svg_load",
+     "room": "op1f_svg_load_room",
+     "copies": 8,
+     "does": "A jump to our loader. A picture for which a pack carries instructions is put together from the unit's own pictures and handed to the firmware's reader; every other name goes on in the firmware's function."
+    },
+    {
+     "address": "0x8401384c",
+     "form": "word",
+     "target": "op1f_fx_screen_synth",
+     "does": "Ours answers with our own screen while the effect train or the LFO page is open, and with the firmware's answer otherwise."
+    },
+    {
+     "address": "0x8400ea54",
+     "form": "word",
+     "target": "op1f_fx_screen_drum",
+     "does": "Ours answers with our own screen while the effect train is open, and with the firmware's answer otherwise."
+    },
+    {
+     "address": "0x8c0b1904",
+     "form": "call",
+     "target": "op1f_cost_tick",
+     "does": "A call to our wrapper, which takes the time, makes the firmware's call as it was and takes the time again: what a frame costs."
+    },
+    {
+     "address": "0x8c0b1914",
+     "form": "call",
+     "target": "op1f_cost_draw",
+     "does": "A call to our wrapper, which takes the time, makes the firmware's call as it was and takes the time again: what a frame costs."
+    },
+    {
+     "address": "0x8c0b1ae8",
+     "form": "jump",
+     "target": "op1f_input_down_entry",
+     "room": "op1f_input_down_room",
+     "copies": 8,
+     "does": "A jump to ours, which offers the key to the packs first: the pack whose page shows, then the others in the order of their files. A key a pack takes goes no further; any other goes on into the firmware's function, whose first instructions ours runs from its room."
+    },
+    {
+     "address": "0x8c0b1b58",
+     "form": "jump",
+     "target": "op1f_input_shift_entry",
+     "room": "op1f_input_shift_room",
+     "copies": 12,
+     "sum": "0xea3ec432",
+     "does": "The same for a key that goes down while shift is held."
+    },
+    {
+     "address": "0x8c0b1b8c",
+     "form": "jump",
+     "target": "op1f_input_up_entry",
+     "room": "op1f_input_up_room",
+     "copies": 12,
+     "sum": "0xea3ec432",
+     "does": "A jump to ours, which hands a key that comes up to whoever took it when it went down: the pack, or the firmware's function."
+    },
+    {
+     "address": "0x8c0b1c00",
+     "form": "jump",
+     "target": "op1f_input_turn_place",
+     "room": "op1f_input_turn_room",
+     "copies": 8,
+     "does": "A jump to ours, which offers the turn to the packs as a key is offered; a turn a pack takes goes no further, any other goes on as before."
+    },
+    {
+     "address": "0x8c0b2578",
+     "form": "call",
+     "target": "op1f_page_screen",
+     "does": "A call to ours, which does the load and, while a pack's page is open in the mode shown, answers the screen the base lends packs in place of the mode's."
+    },
+    {
+     "address": "0x8c0b1936",
+     "form": "call",
+     "target": "op1f_gfx_frame_hook",
+     "does": "A call to our frame hook, which does our own work of a frame and then makes the firmware's call."
+    }
+   ]
+  }
+ ]
+}

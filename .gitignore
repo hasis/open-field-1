@@ -18,6 +18,7 @@ __pycache__/
 # packs/built.json.
 *.pack
 !/builder/base.pack
+!/builder/base-1.7.3.pack
 
 # A listing of your own unit's disk, made for the placement step, and the files the installer hands you.
 listing.json
