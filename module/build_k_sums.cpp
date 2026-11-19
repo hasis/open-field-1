@@ -64,7 +64,7 @@ typedef void (*LogFn)(int level, const char* file, int line, const char* format,
 typedef void (*VoidFn)();
 typedef int (*IntFn)();
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_MARK_MAP_DIRTY ((VoidFn)0x8fc20578u)                // sets the map's dirty byte: the idle flush saves the map
 #define STOCK_MOUNTED_TAPE ((IntFn)0x8fc1fea8u)                   // the mounted tape's index, -1 for none
 #define STOCK_REFERENCES ((volatile u8*)0x84c93d7cu)              // one byte a physical chunk: bit n set, record n holds it

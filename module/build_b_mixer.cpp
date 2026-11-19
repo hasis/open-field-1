@@ -57,28 +57,28 @@ typedef int (*JsonHasFn)(void* json, const char* key);            // 0x8c085038
 typedef void* (*JsonGetFn)(void* json, const char* key);          // 0x8c084f44: the member (a reference)
 typedef void* (*JsonAtFn)(void* json, int index);                 // 0x8c084eb0: the array element (a reference)
 typedef int (*JsonIntFn)(void* json);                             // 0x8c084810
-typedef void (*JsonCtorFn)(void* json, int kind);                 // 0x8c085b78(json, kind): 0 a null, an array after the first push (kind 6 is an array; H1g)
+typedef void (*JsonCtorFn)(void* json, int kind);                 // 0x8c085ba8(json, kind): 0 a null, an array after the first push (kind 6 is an array; H1g)
 typedef void (*JsonFromIntFn)(void* json, int value);             // 0x8c083aec
 typedef void (*JsonPushFn)(void* array, void* value);             // 0x8c085d24
-typedef void (*JsonDtorFn)(void* json);                           // 0x8c0844b0
+typedef void (*JsonDtorFn)(void* json);                           // 0x8c0844e0
 typedef void (*DbSetFn)(int db, const char* key, void* value);    // 0x8d4f13bc
 typedef void* (*VectorFn)();                                      // 0x8d515734 / 0x8d515ad0: &std::vector<float>
 typedef u32 (*FloatFromIntFn)(i32 value);                         // ROM 0x04021854: the float of an int
 typedef u32 (*FloatDivFn)(u32 a, u32 b);                          // ROM 0x040219e4: a / b
 typedef u32 (*FloatCurveFn)(u32 x);                               // 0x8f005014: 20 log10(x), stock's VU law
 typedef void (*NotifyFn)(void* observable);                       // 0x8fca00e2: the observers redraw
-typedef void* (*FindNodeFn)(void* screen, const char* id, int optional);   // 0x8fc241d0: 0 when optional and missing
+typedef void* (*FindNodeFn)(void* screen, const char* id, int optional);   // 0x8fc25cc0: 0 when optional and missing
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_JSON_ROOT ((JsonRootFn)0x8d4f1a60u)
 #define STOCK_JSON_HAS ((JsonHasFn)0x8c085038u)
 #define STOCK_JSON_GET ((JsonGetFn)0x8c084f44u)
 #define STOCK_JSON_AT ((JsonAtFn)0x8c084eb0u)
 #define STOCK_JSON_INT ((JsonIntFn)0x8c084810u)
-#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085b78u)
+#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085ba8u)
 #define STOCK_JSON_FROM_INT ((JsonFromIntFn)0x8c083aecu)
 #define STOCK_JSON_PUSH ((JsonPushFn)0x8c085d24u)
-#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844b0u)
+#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844e0u)
 #define STOCK_DB_SET ((DbSetFn)0x8d4f13bcu)
 #define STOCK_MIXER_VALUES ((VectorFn)0x8d515734u)
 #define STOCK_VU_VALUES ((VectorFn)0x8d515ad0u)
@@ -86,7 +86,7 @@ typedef void* (*FindNodeFn)(void* screen, const char* id, int optional);   // 0x
 #define STOCK_FLOAT_DIV ((FloatDivFn)0x040219e4u)
 #define STOCK_VU_CURVE ((FloatCurveFn)0x8f005014u)
 #define STOCK_NOTIFY ((NotifyFn)0x8fca00e2u)
-#define STOCK_FIND_NODE ((FindNodeFn)0x8fc241d0u)
+#define STOCK_FIND_NODE ((FindNodeFn)0x8fc25cc0u)
 #define SELECTED_TRACK (*(volatile i32*)0x11905a08u)
 
 enum {

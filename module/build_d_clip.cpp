@@ -48,7 +48,7 @@ typedef void (*LiftWorkerFn)(u32 track, i32 start, i32 end);
 typedef void (*DropWorkerFn)(const void* record, u32 source, u32 destination, i32 position, i32 end, i32 mix);
 typedef void (*SetPositionFn)(i32 position);
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_SPLIT ((SplitFn)0x8f009f70u)
 #define STOCK_CLIP_AT ((ClipAtFn)0x8d4ed438u)
 #define STOCK_CLIPS ((ClipsFn)0x8d4ecddcu)

@@ -53,7 +53,7 @@ typedef void* (*MemmoveFn)(void* destination, const void* source, u32 count);
 #define STOCK_FWRITE ((FwriteFn)0x8fc205c8u)                      // logs "write error" itself
 #define STOCK_FCLOSE ((FcloseFn)0x8fc205b4u)
 #define STOCK_RENAME ((RenameFn)0x8fc20804u)
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_MEMSET ((MemsetFn)0x04022ea8u)                      // ROM memset, as stock's tape_io_read uses
 #define STOCK_TAPE_INDEX ((IntFn)0x8fc1fea8u)                     // get_current_tape_index(), -1 = none
 #define STOCK_TAPE_HANDLE ((IntFn)0x8fc1fe94u)                    // get_tape_file_handle(), -1 = none

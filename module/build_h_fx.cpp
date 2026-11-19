@@ -27,7 +27,7 @@
 //     producer runs on the stereo sums 0x119027a0 / 0x119028a0 while B[0x84a0112c] is set.
 //   * The type word per slot: 0x11904794[8] (synth), 0x119047b4[8] (drum), in the firmware's own enumeration 0 delay,
 //     1 grid, 2 punch, 3 phone, 4 spring, 5 mother, 6 nitro, 7 cwo, 8 vocoder, 9 terminal, 10 fazer (the name table at
-//     0x8490de4c, eight bytes per entry: the name's pointer, the value). The GUI's slot words 0x11904704 (synth) and
+//     0x8490e288, eight bytes per entry: the name's pointer, the value). The GUI's slot words 0x11904704 (synth) and
 //     0x11904708 (drum); the audio thread's built slots 0x84a010e4 / 0x84a010e8, the ones the second stages read.
 //   * The fade around a rebuild: the level 0x11902df4 (Q31, applied and stepped per sample by the sum to the main
 //     buses 0x8d503c54), the step 0x11902df8, the step's magnitude 0x11902e00. A slot or mode change fades the level
@@ -52,7 +52,7 @@ typedef unsigned char u8;
 #include "build_q_quiet.h"
 
 typedef void (*LogFn)(int level, const char* file, int line, const char* format, ...);
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 static const char LOG_FILE[] = "../src/main/op1f_fx.cpp";
 
 #define RD32(a) (*(volatile u32*)(a))
@@ -61,14 +61,14 @@ static const char LOG_FILE[] = "../src/main/op1f_fx.cpp";
 enum { TABLE_A = 0x0801b234u, TABLE_A_RECORDS = 12, TABLE_B = 0x0801b444u, TABLE_B_RECORDS = 4, RECORD_BYTES = 44 };
 enum { FX_TYPES = 11, HOSTS = 2, PRINT_EVERY_FRAMES = 232 };
 
-static const u32 FX_NAME_TABLE = 0x8490de4cu;          // {const char* name; u32 value} x 11, the value its index
+static const u32 FX_NAME_TABLE = 0x8490e288u;          // {const char* name; u32 value} x 11, the value its index
 static const u32 SYNTH_SLOT = 0x11904704u, DRUM_SLOT = 0x11904708u;
 static const u32 SYNTH_FX_TYPE = 0x11904794u, DRUM_FX_TYPE = 0x119047b4u;
 static const u32 SYNTH_FX_ACTIVE = 0x84a0110cu, DRUM_FX_ACTIVE = 0x84a0111cu, MASTER_FX_ACTIVE = 0x84a0112cu;
 static const u32 FX_PRODUCER = 0x84a03844u, MASTER_PRODUCER = 0x84a03848u;
 static const u32 FADE_LEVEL = 0x11902df4u, FADE_STEP = 0x11902df8u, FADE_MAGNITUDE = 0x11902e00u;
-static const u32 MODE_GUI = 0x84d20bc4u, MODE_AUDIO = 0x11902dfcu - 0x58u, BUILT_SYNTH_SLOT = 0x84a010e4u, BUILT_DRUM_SLOT = 0x84a010e8u;
-static const u32 POWER_POPUP_SHOWN = 0x84c9af40u;      // Q1: the power popup's byte, 1 while the countdown popup is on the screen (the chain unit reads it too)
+static const u32 MODE_GUI = 0x84d21088u, MODE_AUDIO = 0x11902dfcu - 0x58u, BUILT_SYNTH_SLOT = 0x84a010e4u, BUILT_DRUM_SLOT = 0x84a010e8u;
+static const u32 POWER_POPUP_SHOWN = 0x84c9b3e4u;      // Q1: the power popup's byte, 1 while the countdown popup is on the screen (the chain unit reads it too)
 
 struct Seen { u32 sum_lo, sum_hi, count; };
 

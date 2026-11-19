@@ -36,7 +36,7 @@ typedef void* (*VuVectorFn)();                                     // 0x8d515ad0
 typedef void (*DbSetFn)(int db, const char* key, void* value);     // 0x8d4f13bc
 typedef void* (*JsonRootFn)();                                     // 0x8d4f1a60: the tape db's root object
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_READ_BLOCK ((ReadBlockFn)0x8f01d144u)
 #define STOCK_VU_VALUES ((VuVectorFn)0x8d515ad0u)
 #define STOCK_DB_SET ((DbSetFn)0x8d4f13bcu)

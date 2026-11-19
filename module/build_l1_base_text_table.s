@@ -10,7 +10,7 @@
 .global op1f_base_text_table
 .type op1f_base_text_table, STT_OBJECT
 op1f_base_text_table:
-    .long 0x00000012, 0x8c0b3b14, op1f_base_text_stub, 0x85e1dcf2, 0    /* A call to our stub, which does the load and puts words behind the version text: open-field and the release base.pack offers, or that the unit starts as stock. */
+    .long 0x00000012, 0x8c0b43e4, op1f_base_text_stub, 0x420d32d0, 0    /* A call to our stub, which does the load and puts words behind the version text: open-field and the release base.pack offers, or that the unit starts as stock. */
 .size op1f_base_text_table, .-op1f_base_text_table
 .global op1f_base_text_table_end
 .type op1f_base_text_table_end, STT_OBJECT

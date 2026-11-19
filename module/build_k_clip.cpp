@@ -70,8 +70,8 @@ typedef int i32;
 typedef void (*LogFn)(int level, const char* file, int line, const char* format, ...);
 typedef void (*VoidFn)();
 typedef void* (*VectorAssignFn)(void* target, const void* source);    // 0x8f008774: the list at +4/+8 of the source into the target's
-typedef void (*JsonCtorFn)(void* json, int kind);                      // 0x8c085b78: 0 a null
-typedef void (*JsonDtorFn)(void* json);                                // 0x8c0844b0
+typedef void (*JsonCtorFn)(void* json, int kind);                      // 0x8c085ba8: 0 a null
+typedef void (*JsonDtorFn)(void* json);                                // 0x8c0844e0
 typedef void* (*JsonLookupFn)(void* json, const char* key);            // 0x8c085e54: the member, made when it is not there
 typedef int (*JsonHasFn)(void* json, const char* key);                 // 0x8c085038, of an object
 typedef void* (*JsonGetFn)(void* json, const char* key);               // 0x8c084f44
@@ -83,22 +83,22 @@ typedef void (*JsonFromStringFn)(void* json, const void* string);      // 0x8c08
 typedef void (*JsonPushFn)(void* array, void* value);                  // 0x8c085d24: a null becomes an array at its first push
 typedef void (*JsonAssignFn)(void* target, void* value);               // 0x8c084588
 typedef int (*JsonReadFileFn)(const char* path, void* json);           // 0x8c0534a0: non-zero when the file was read and parsed
-typedef int (*JsonWriteFileFn)(void* path_string, void* json);         // 0x8c053138: a temporary, then a rename; 0 when that fails
-typedef void (*StringCtorFn)(void* out, const char* text);             // 0x8c03e40c: a stock string object from text
-typedef void (*FreeFn)(void* block);                                   // 0x8d4e5864: the match of the allocator stock's strings use
+typedef int (*JsonWriteFileFn)(void* path_string, void* json);         // 0x8c053168: a temporary, then a rename; 0 when that fails
+typedef void (*StringCtorFn)(void* out, const char* text);             // 0x8c03e434: a stock string object from text
+typedef void (*FreeFn)(void* block);                                   // 0x8d4e63cc: the match of the allocator stock's strings use
 typedef u32 (*FloatFromIntFn)(i32 value);                              // ROM 0x04021854: the float of an int, as bits
 typedef i32 (*FopenFn)(const char* path, const char* mode);            // 0x8fc20690: a descriptor, negative when the open fails
 typedef i32 (*FwriteFn)(const void* source, i32 size, i32 count, i32 file);
 typedef i32 (*FreadFn)(void* destination, i32 size, i32 count, i32 file);
 typedef void (*FcloseFn)(i32 file);
 typedef void (*RenameFn)(const char* old_path, const char* new_path);
-typedef i32 (*FileSizeFn)(const char* path);                           // 0x8c051f6c: the bytes, -1 when there is no such file; no log line
+typedef i32 (*FileSizeFn)(const char* path);                           // 0x8c051f9c: the bytes, -1 when there is no such file; no log line
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_CLIPBOARD_LOAD ((VoidFn)0x8f00b2d8u)
 #define STOCK_VECTOR_ASSIGN ((VectorAssignFn)0x8f008774u)
-#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085b78u)
-#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844b0u)
+#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085ba8u)
+#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844e0u)
 #define STOCK_JSON_LOOKUP ((JsonLookupFn)0x8c085e54u)
 #define STOCK_JSON_HAS ((JsonHasFn)0x8c085038u)
 #define STOCK_JSON_GET ((JsonGetFn)0x8c084f44u)
@@ -110,16 +110,16 @@ typedef i32 (*FileSizeFn)(const char* path);                           // 0x8c05
 #define STOCK_JSON_PUSH ((JsonPushFn)0x8c085d24u)
 #define STOCK_JSON_ASSIGN ((JsonAssignFn)0x8c084588u)
 #define STOCK_JSON_READ_FILE ((JsonReadFileFn)0x8c0534a0u)
-#define STOCK_JSON_WRITE_FILE ((JsonWriteFileFn)0x8c053138u)
-#define STOCK_STRING_CTOR ((StringCtorFn)0x8c03e40cu)
-#define STOCK_FREE ((FreeFn)0x8d4e5864u)
+#define STOCK_JSON_WRITE_FILE ((JsonWriteFileFn)0x8c053168u)
+#define STOCK_STRING_CTOR ((StringCtorFn)0x8c03e434u)
+#define STOCK_FREE ((FreeFn)0x8d4e63ccu)
 #define STOCK_FLOAT_FROM_INT ((FloatFromIntFn)0x04021854u)
 #define STOCK_FOPEN ((FopenFn)0x8fc20690u)
 #define STOCK_FWRITE ((FwriteFn)0x8fc205c8u)
 #define STOCK_FREAD ((FreadFn)0x8fc2065cu)
 #define STOCK_FCLOSE ((FcloseFn)0x8fc205b4u)
 #define STOCK_RENAME ((RenameFn)0x8fc20804u)
-#define STOCK_FILE_SIZE ((FileSizeFn)0x8c051f6cu)
+#define STOCK_FILE_SIZE ((FileSizeFn)0x8c051f9cu)
 #define STOCK_CLIP_STATE ((u8*)0x84bdd4b8u)                            // the clipboard's state (audio_clipboard.cpp)
 #define STOCK_CONTENT_NAMES ((const char* const*)0x848c58f8u)         // "", tape, drum, sampler, synth, synth_drum
 

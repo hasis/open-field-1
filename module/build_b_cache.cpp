@@ -30,7 +30,7 @@ typedef int i32;
 typedef void* (*HeapMallocFn)(int heap_index, u32 size);
 typedef void (*LogFn)(int level, const char* file, int line, const char* format, ...);
 #define STOCK_HEAP_MALLOC ((HeapMallocFn)0x8fcc3c48u)
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 
 struct Slot {                 // tape_chunks.cpp slot descriptor, 28 bytes (analysis/tape_snapshots_report.md)
     unsigned char valid;

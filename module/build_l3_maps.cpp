@@ -74,10 +74,10 @@
 // rewrites it as the two files; build_b_storage.cpp calls that for every tape once a start.
 //
 // Stock functions used: disk_io's fopen 0x8fc20690, fread 0x8fc2065c, fwrite 0x8fc205c8, fclose 0x8fc205b4 and
-// rename 0x8fc20804, as build_b_storage.cpp has used them since B0b for the same files; the file size 0x8c051f6c;
+// rename 0x8fc20804, as build_b_storage.cpp has used them since B0b for the same files; the file size 0x8c051f9c;
 // the logger; and since K2 the json functions as build_b_mixer.cpp has bound them since B3d (a json file read
-// 0x8c0534a0, has 0x8c085038, get 0x8c084f44, as int 0x8c084810, from int 0x8c083aec, a null value 0x8c085b78,
-// destroy 0x8c0844b0), the tape db's set 0x8d4f13bc(2, key, &value) and the mounted tape's index 0x8fc1fea8.
+// 0x8c0534a0, has 0x8c085038, get 0x8c084f44, as int 0x8c084810, from int 0x8c083aec, a null value 0x8c085ba8,
+// destroy 0x8c0844e0), the tape db's set 0x8d4f13bc(2, key, &value) and the mounted tape's index 0x8fc1fea8.
 //
 // The open's answer is a descriptor, an integer: 0 or more when the file is open, negative when it is not (read in
 // stock for K1b: the wrapper returns what the open underneath returns, and -1 for a mode it does not know). It
@@ -116,10 +116,10 @@ typedef u32 (*FileMtimeFn)(const char* path);                    // the file's m
 #define STOCK_FWRITE ((FwriteFn)0x8fc205c8u)
 #define STOCK_FCLOSE ((FcloseFn)0x8fc205b4u)
 #define STOCK_RENAME ((RenameFn)0x8fc20804u)
-#define STOCK_FILE_SIZE ((FileSizeFn)0x8c051f6cu)
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
-#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085b78u)
-#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844b0u)
+#define STOCK_FILE_SIZE ((FileSizeFn)0x8c051f9cu)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
+#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085ba8u)
+#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844e0u)
 #define STOCK_JSON_READ_FILE ((JsonReadFileFn)0x8c0534a0u)
 #define STOCK_JSON_HAS ((JsonHasFn)0x8c085038u)
 #define STOCK_JSON_GET ((JsonGetFn)0x8c084f44u)

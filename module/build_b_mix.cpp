@@ -51,8 +51,8 @@ typedef void (*FlashTrackFn)(int track);
 typedef void* (*ObjectFn)();
 typedef void (*NotifyFn)(void* object);
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
-#define STOCK_FIND_NODE ((FindNodeFn)0x8fc241d0u)     // Screen::find_node(this, id, optional): 0 when optional and missing
+#define STOCK_LOG ((LogFn)0x8c053a20u)
+#define STOCK_FIND_NODE ((FindNodeFn)0x8fc25cc0u)     // Screen::find_node(this, id, optional): 0 when optional and missing
 #define STOCK_FLASH_TRACK ((FlashTrackFn)0x8fc7ee58u)   // [0x848d98e4] = track: the tape screen shows that track's number while shift is held
 #define STOCK_TAPE_MODEL ((ObjectFn)0x8c0c1420u)        // the tape model the TapeController observes: a notify writes the tape JSON (0x8c0c116c)
 #define STOCK_NOTIFY ((NotifyFn)0x8fca00e2u)

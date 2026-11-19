@@ -29,7 +29,7 @@
 // infinities included, reads as 3.3), 10^(x / 20) through 0x8f004fe8, then 0x8fc33b20 (× 1.4, − 1, × 1024, to an
 // int), a one-pole smoothing with the gain word at 0x84c9708c (new = ((gain − 921) × fixed + old × 921) >> 10, the
 // old value kept per meter), 0x8fc2df4c(anchor max x, anchor max y − 1024, new) building a 9-word transform, and
-// 0x8c03db96(line, transform) applying it. The CALL.a that takes the VU vector (0x8fc33bb8) now lands in
+// 0x8c03dbbe(line, transform) applying it. The CALL.a that takes the VU vector (0x8fc33bb8) now lands in
 // op1f_signalflow_vu, which returns stock's vector and runs the same steps for tracks 5 and 6 on the lines
 // tapevu5 and tapevu6 of the module's signalflow.svg (tools/signalflow_svg_ext.py), from the module's own peaks.
 //
@@ -52,12 +52,12 @@ typedef int i32;
 typedef void (*LogFn)(int level, const char* file, int line, const char* format, ...);
 typedef u32 (*FloatFromIntFn)(i32 value);                          // ROM 0x04021854: the float of an int
 typedef u32 (*FloatDivFn)(u32 a, u32 b);                           // ROM 0x040219e4: a / b
-typedef void* (*FindNodeFn)(void* screen, const char* id, int optional);   // 0x8fc241d0: 0 when optional and missing
+typedef void* (*FindNodeFn)(void* screen, const char* id, int optional);   // 0x8fc25cc0: 0 when optional and missing
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_FLOAT_FROM_INT ((FloatFromIntFn)0x04021854u)
 #define STOCK_FLOAT_DIV ((FloatDivFn)0x040219e4u)
-#define STOCK_FIND_NODE ((FindNodeFn)0x8fc241d0u)
+#define STOCK_FIND_NODE ((FindNodeFn)0x8fc25cc0u)
 #define SELECTED_TRACK (*(volatile i32*)0x11905a08u)               // the GUI's selected track, what 0x8d513188 returns
 
 enum {
@@ -223,7 +223,7 @@ typedef u32 (*FloatCurveFn)(u32 x);                                // 0x8f005014
 typedef u32 (*FloatAddFn)(u32 a, u32 b);                           // 0x040218e2: a + b
 typedef u32 (*DbToAmpFn)(u32 db);                                  // 0x8f004fe8: 10 ^ (db / 20)
 typedef i32 (*ToFixedFn)(u32 amp);                                 // 0x8fc33b20: ((amp × 1.4) − 1) × 1024, as an int
-typedef void (*ApplyMatrixFn)(void* node, const u32* matrix);      // 0x8c03db96: the node takes the transform
+typedef void (*ApplyMatrixFn)(void* node, const u32* matrix);      // 0x8c03dbbe: the node takes the transform
 typedef void (*BoundsFn)(void* node, i32* box);                    // a node's vtable slot 3: its box, min x, max x, min y, max y
 typedef u8* (*ColourPointerFn)(void* screen, const char* id, int optional);   // 0x8fc243cc: the colour bytes of the node with that id
 typedef u32 (*FloatMulFn)(u32 a, u32 b);                           // 0x04021ac0: a × b
@@ -238,7 +238,7 @@ typedef i32 (*FloatToIntFn)(u32 a);                                // 0x04020fd8
 #define STOCK_FLOAT_TO_INT ((FloatToIntFn)0x04020fd8u)
 #define STOCK_DB_TO_AMP ((DbToAmpFn)0x8f004fe8u)
 #define STOCK_METER_FIXED ((ToFixedFn)0x8fc33b20u)
-#define STOCK_APPLY_MATRIX ((ApplyMatrixFn)0x8c03db96u)
+#define STOCK_APPLY_MATRIX ((ApplyMatrixFn)0x8c03dbbeu)
 #define STOCK_COLOUR_POINTER ((ColourPointerFn)0x8fc243ccu)
 #define METER_SMOOTH_GAIN (*(volatile i32*)0x84c9708cu)             // stock's smoothing gain word, read per meter as stock does
 #define SIGNALFLOW_PALETTE ((const volatile u32*)0x84c9663cu)       // the screen's colour words: +0x20 bright, +0x28 dim, +0x38 over the threshold

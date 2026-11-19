@@ -72,7 +72,7 @@ typedef Slot* (*SlotForLogicalFn)(int logical);
 typedef void (*LogFn)(int level, const char* file, int line, const char* format, ...);
 
 #define STOCK_SLOT_FOR_LOGICAL ((SlotForLogicalFn)0x8fc1f780u)   // slot_by_logical[l], or 0
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_XFADE_DIRTY (*(volatile u32*)0x848d03b8u)         // tracks 0-3: the loop buffer needs a recompute (init 0xF)
 #define STOCK_XFADE_VALID (*(volatile u32*)0x848d03b4u)         // tracks 0-3: the loop buffer is computed
 

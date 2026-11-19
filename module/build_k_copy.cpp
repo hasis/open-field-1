@@ -47,7 +47,7 @@ typedef void (*ClosePartitionFn)(i32 handle);
 typedef void* (*AllocAlignedFn)(u32 alignment, u32 bytes);             // 0x8d4e37bc: 0 when there is no room
 typedef void (*FreeAlignedFn)(void* block);                            // 0x8d4e383c
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_CLONE ((CloneFn)0x8d4fa7b8u)
 #define STOCK_OPEN_PARTITION ((OpenPartitionFn)0x8d4ffea8u)            // as the clone calls it at 0x8d4faa04 and 0x8d4faa3c
 #define STOCK_PARTITION_READ ((PartitionIoFn)0x8d4ff528u)              // at 0x8d4fac08

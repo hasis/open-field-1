@@ -33,9 +33,9 @@ typedef void* (*FindNodeFn)(void* screen, const char* id, int optional);
 typedef u32* (*ScreensFn)();
 typedef const char* (*ParamNameFn)(int kind, int index);
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
-#define STOCK_FIND_NODE ((FindNodeFn)0x8fc241d0u)
-#define STOCK_SCREENS ((ScreensFn)0x8fc2470cu)                 // the registry: 86 screen pointers by id (0x84c960f4)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
+#define STOCK_FIND_NODE ((FindNodeFn)0x8fc25cc0u)
+#define STOCK_SCREENS ((ScreensFn)0x8fc261fcu)                 // the registry: 86 screen pointers by id (0x84c96580)
 #define STOCK_PARAM_NAME ((ParamNameFn)0x8d51634cu)            // (kind, index): R0 the kind, R1 the index (the pages' calls; the prologue R7 = R0, R6 = R1)
 #define RD32(a) (*(volatile u32*)(a))
 
@@ -44,11 +44,11 @@ enum { MIDI_SCREEN = 35, MIDI_DESTS = 4, MIDI_PRINT_LINES = 8 };   // I4: the mi
 static const int PAGE_SCREEN[PAGES] = { 32, 33, 34, 36 };      // the value, random, element and velocity LFOs' screens
 static const int PAGE_LFO_TYPE[PAGES] = { 1, 2, 3, 5 };        // the LFO type each shows: the screen 31 + type
 // A page's LFO kind by stock's own name, read where stock keeps the six (packs L3; until then this unit carried the
-// four it needs): entries of eight bytes at 0x84d251fc, the name's address and the kind, filled by one of the
-// constructors the start code runs before main (0x8fca6224). This table says where each page's name's address stands.
-#define LFO_NAME_ENTRY(kind) ((const char* const*)(0x84d251fcu + 8u * (kind)))
+// four it needs): entries of eight bytes at 0x84d256c4, the name's address and the kind, filled by one of the
+// constructors the start code runs before main (0x8fca8044). This table says where each page's name's address stands.
+#define LFO_NAME_ENTRY(kind) ((const char* const*)(0x84d256c4u + 8u * (kind)))
 static const char* const* const PAGE_NAME[PAGES] = { LFO_NAME_ENTRY(1), LFO_NAME_ENTRY(2), LFO_NAME_ENTRY(3), LFO_NAME_ENTRY(5) };   // PAGE_LFO_TYPE's kinds
-static const u32 CURRENT_SCREEN = 0x848d2138u;                 // the id of the screen the GUI shows (0x8fc23a1c sets it)
+static const u32 CURRENT_SCREEN = 0x848d2540u;                 // the id of the screen the GUI shows (0x8fc2550c sets it)
 static const u32 GUI_HOST = 0x0802fe98u;                       // 0 the synth, else the drum: what 0x8fc239f4() returns and the name function chooses its arrays by
 static const u32 FX_PARAM_NAMES = 0x840af5dcu;                 // four name pointers per effect type
 static const u32 NAME_DASH = 0x840b0600u;                      // stock's "-"

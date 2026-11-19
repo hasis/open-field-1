@@ -17,13 +17,13 @@
 // hits above it, and the divisions in order (1/2, 1/4, 1/8, 1/16).
 //
 // What stock does, as read (sections 29.1, 30.1 and 31.1):
-//   * The key dispatchers call the current controller's vtable: key-down 0x8c0b1320 -> [vtable + 0xc](this, event*)
-//     (event[0] = the key; the knob presses are the keys 54-57, blue to orange), shifted key-down 0x8c0b1390 ->
-//     [+0x10](this, event*), key-up 0x8c0b13c4 -> [+0x14](this, key), the encoders 0x8c0b13f8 -> [+0x18](this,
-//     index + 4 while shift is held (0x8fc231b4), delta); a non-zero return consumes the key, zero sends it to the
+//   * The key dispatchers call the current controller's vtable: key-down 0x8c0b1ae8 -> [vtable + 0xc](this, event*)
+//     (event[0] = the key; the knob presses are the keys 54-57, blue to orange), shifted key-down 0x8c0b1b58 ->
+//     [+0x10](this, event*), key-up 0x8c0b1b8c -> [+0x14](this, key), the encoders 0x8c0b13f8 -> [+0x18](this,
+//     index + 4 while shift is held (0x8fc24ca4), delta); a non-zero return consumes the key, zero sends it to the
 //     fallback. The signal-flow controller's vtable at 0x8401004c holds the base class's return-0 stubs and an empty
 //     encoder handler (0x8c0c1018); the profile's four "word" edits (group build-g1) point those slots at the
-//     handlers below. The fallback's mixer key switches with 0x8c0bc4e8(3) and writes 3 to the main-mode word
+//     handlers below. The fallback's mixer key switches with 0x8c0bce20(3) and writes 3 to the main-mode word
 //     0x840122b4; its track keys switch back to the main mode and re-send the key there.
 //   * The tape block driver writes 0x7fffffff into the four hold-to-solo words at 0x11905aa8 every block (0 for the
 //     tracks a held track key solos out) and read_block's gain section multiplies them into tracks 1-4's ramped gains;
@@ -36,11 +36,11 @@
 //     0x8fca00e2(0x8c0c1420()), as build_b_record.cpp does for tracks 5-8, with stock's two conditions (the
 //     transport mode at 0x11905a04 not 1, the clips idle 0x8d4ecb7c()).
 //   * An svg node's matrix is nine 22.10 words at node + 4 (x' = m0 x + m3 y + m6, y' = m1 x + m4 y + m7, the third
-//     column 0, 0, 1024; confirmed on the device by G1b's diagnostic lines); 0x8c03db96(node, matrix) stores them;
+//     column 0, 0, 1024; confirmed on the device by G1b's diagnostic lines); 0x8c03dbbe(node, matrix) stores them;
 //     a node's display byte is at +0x5c; the needle transform comes from 0x8fc2df4c(anchor x, anchor y - 1024, value).
 //   * The tape JSON: the writer's retarget op1f_tape_json_set_mixer (build_b_mixer.cpp) and the loader's continuation
 //     op1f_tape_json_loaded call op1f_duck_json_write / op1f_duck_json_read through weak references; the json API
-//     (12-byte values; from-int 0x8c083aec, a null 0x8c085b78(&v, 0), an array after the first push, push 0x8c085d24, destroy 0x8c0844b0,
+//     (12-byte values; from-int 0x8c083aec, a null 0x8c085ba8(&v, 0), an array after the first push, push 0x8c085d24, destroy 0x8c0844e0,
 //     the db set 0x8d4f13bc(2, key, &v); has 0x8c085038, get 0x8c084f44, at 0x8c084eb0, int 0x8c084810) as B3d uses it.
 //
 // The artwork (tools/duck_svg.py): the served signalflow.svg carries the stock drawing in the group `flow` and the
@@ -65,16 +65,16 @@ typedef int i32;
 typedef short i16;
 
 typedef void (*LogFn)(int level, const char* file, int line, const char* format, ...);
-typedef void* (*FindNodeFn)(void* screen, const char* id, int optional);   // 0x8fc241d0: 0 when optional and missing
-typedef void (*ApplyMatrixFn)(void* node, const u32* matrix);               // 0x8c03db96
+typedef void* (*FindNodeFn)(void* screen, const char* id, int optional);   // 0x8fc25cc0: 0 when optional and missing
+typedef void (*ApplyMatrixFn)(void* node, const u32* matrix);               // 0x8c03dbbe
 typedef void (*BoundsFn)(void* node, i32* box);                             // a node's vtable slot 3: min x, max x, min y, max y (22.10)
-typedef int (*ShiftHeldFn)();                                               // 0x8fc231b4: non-zero while shift is held
+typedef int (*ShiftHeldFn)();                                               // 0x8fc24ca4: non-zero while shift is held
 typedef u32 (*FloatAddFn)(u32 a, u32 b);                                    // ROM 0x040218e2
 typedef u32 (*FloatMulFn)(u32 a, u32 b);                                    // ROM 0x04021ac0
 typedef i32 (*FloatToIntFn)(u32 a);                                         // ROM 0x04020fd8
 typedef u32 (*DbToAmpFn)(u32 db);                                           // 0x8f004fe8: 10 ^ (db / 20)
 typedef i32 (*ToFixedFn)(u32 amp);                                          // 0x8fc33b20: ((amp x 1.4) - 1) x 1024
-typedef void (*ModeSwitchFn)(int mode);                                     // 0x8c0bc4e8
+typedef void (*ModeSwitchFn)(int mode);                                     // 0x8c0bce20
 typedef int (*IntFn)();
 typedef void* (*ObjectFn)();
 typedef void (*NotifyFn)(void* object);
@@ -83,10 +83,10 @@ typedef int (*JsonHasFn)(void* json, const char* key);                      // 0
 typedef void* (*JsonGetFn)(void* json, const char* key);                    // 0x8c084f44: the member (a reference)
 typedef void* (*JsonAtFn)(void* json, int index);                           // 0x8c084eb0: the array element (a reference)
 typedef int (*JsonIntFn)(void* json);                                       // 0x8c084810
-typedef void (*JsonCtorFn)(void* json, int kind);                           // 0x8c085b78(json, kind): 0 a null, an array after the first push (kind 6 is an array; H1g)
+typedef void (*JsonCtorFn)(void* json, int kind);                           // 0x8c085ba8(json, kind): 0 a null, an array after the first push (kind 6 is an array; H1g)
 typedef void (*JsonFromIntFn)(void* json, int value);                       // 0x8c083aec
 typedef void (*JsonPushFn)(void* array, void* value);                       // 0x8c085d24
-typedef void (*JsonDtorFn)(void* json);                                     // 0x8c0844b0
+typedef void (*JsonDtorFn)(void* json);                                     // 0x8c0844e0
 typedef void (*DbSetFn)(int db, const char* key, void* value);              // 0x8d4f13bc
 
 struct Slot {                 // tape_chunks.cpp slot descriptor (build_b_play.cpp)
@@ -103,17 +103,17 @@ struct Slot {                 // tape_chunks.cpp slot descriptor (build_b_play.c
 };
 typedef Slot* (*SlotForLogicalFn)(int logical);                             // 0x8fc1f780
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
-#define STOCK_FIND_NODE ((FindNodeFn)0x8fc241d0u)
-#define STOCK_APPLY_MATRIX ((ApplyMatrixFn)0x8c03db96u)
-#define STOCK_SHIFT_HELD ((ShiftHeldFn)0x8fc231b4u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
+#define STOCK_FIND_NODE ((FindNodeFn)0x8fc25cc0u)
+#define STOCK_APPLY_MATRIX ((ApplyMatrixFn)0x8c03dbbeu)
+#define STOCK_SHIFT_HELD ((ShiftHeldFn)0x8fc24ca4u)
 #define STOCK_FLOAT_ADD ((FloatAddFn)0x040218e2u)
 #define STOCK_FLOAT_MUL ((FloatMulFn)0x04021ac0u)
 #define STOCK_FLOAT_TO_INT ((FloatToIntFn)0x04020fd8u)
 #define STOCK_DB_TO_AMP ((DbToAmpFn)0x8f004fe8u)
 #define STOCK_METER_FIXED ((ToFixedFn)0x8fc33b20u)
 #define STOCK_SLOT_FOR_LOGICAL ((SlotForLogicalFn)0x8fc1f780u)
-#define STOCK_MODE_SWITCH ((ModeSwitchFn)0x8c0bc4e8u)
+#define STOCK_MODE_SWITCH ((ModeSwitchFn)0x8c0bce20u)
 #define STOCK_CLIPS_IDLE ((IntFn)0x8d4ecb7cu)
 #define STOCK_TAPE_MODEL ((ObjectFn)0x8c0c1420u)
 #define STOCK_NOTIFY ((NotifyFn)0x8fca00e2u)
@@ -122,13 +122,13 @@ typedef Slot* (*SlotForLogicalFn)(int logical);                             // 0
 #define STOCK_JSON_GET ((JsonGetFn)0x8c084f44u)
 #define STOCK_JSON_AT ((JsonAtFn)0x8c084eb0u)
 #define STOCK_JSON_INT ((JsonIntFn)0x8c084810u)
-#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085b78u)
+#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085ba8u)
 #define STOCK_JSON_FROM_INT ((JsonFromIntFn)0x8c083aecu)
 #define STOCK_JSON_PUSH ((JsonPushFn)0x8c085d24u)
-#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844b0u)
+#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844e0u)
 #define STOCK_DB_SET ((DbSetFn)0x8d4f13bcu)
 #define METER_SMOOTH_GAIN (*(volatile i32*)0x84c9708cu)
-#define MODE_WORD (*(volatile i32*)0x8400f7d4u)
+#define MODE_WORD (*(volatile i32*)0x8400f978u)
 #define MAIN_MODE_WORD (*(volatile i32*)0x840122b4u)
 #define SOLO_WORDS ((volatile i32*)0x11905aa8u)
 #define POSITION64 (*(volatile i32*)0x11905a18u)

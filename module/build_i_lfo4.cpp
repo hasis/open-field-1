@@ -68,13 +68,13 @@ typedef void (*RecordFn)(void* record);                           // the record'
 typedef void (*ControllerFn)(void* self);                         // the controller's virtuals without an argument
 typedef int (*KeyEventFn)(void* self, const int* event);
 typedef void (*ListFn)(void* self, int slot);                      // the controller's virtual at +0x40: stock's list of LFO kinds, as shift + T4 opens it (0x8c0cf130)
-typedef void (*JsonCtorFn)(void* json, int kind);                 // 0x8c085b78
+typedef void (*JsonCtorFn)(void* json, int kind);                 // 0x8c085ba8
 typedef void (*JsonFromCstrFn)(void* json, const char* text);     // 0x8c084400
 typedef void* (*JsonLookupFn)(void* json, const char* key);       // 0x8c085e54: the member, inserted when missing
 typedef void (*JsonAssignFn)(void* target, void* value);          // 0x8c084588
-typedef void (*JsonDtorFn)(void* json);                           // 0x8c0844b0
+typedef void (*JsonDtorFn)(void* json);                           // 0x8c0844e0
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_RESET_SYNTH ((ResetFn)0x8d5032d6u)               // (voice): the note-on of the voice's LFO object and of the fx-side one, while the slot's LFO is on
 #define STOCK_PAGE_COPY ((PageCopyFn)0x8d503694u)
 #define STOCK_LFO_PICK ((LfoPickFn)0x8d4f2934u)
@@ -82,11 +82,11 @@ typedef void (*JsonDtorFn)(void* json);                           // 0x8c0844b0
 #define STOCK_SET_LFO_WORDS_DOC ((SetWordsDocFn)0x8d4f2b64u)
 #define STOCK_SET_LFO_ACTIVE_DOC ((SetValueDocFn)0x8d4f2becu)
 #define STOCK_SYNTH_KEY_DOWN ((KeyEventFn)0x8c0cf4ccu)
-#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085b78u)
+#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085ba8u)
 #define STOCK_JSON_FROM_CSTR ((JsonFromCstrFn)0x8c084400u)
 #define STOCK_JSON_LOOKUP ((JsonLookupFn)0x8c085e54u)
 #define STOCK_JSON_ASSIGN ((JsonAssignFn)0x8c084588u)
-#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844b0u)
+#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844e0u)
 #define RD32(a) (*(volatile u32*)(a))
 #define RD8(a) (*(volatile u8*)(a))
 #define RD16S(a) (*(volatile i16*)(a))
@@ -103,7 +103,7 @@ enum { BY_PERIOD, BY_CHANGE, BY_POPUP, BUDGETS };              // a summary's bu
 
 static const u32 BUILT_SLOT = 0x84a010e4u;                    // the sound slot the audio thread plays
 static const u32 GUI_SLOT = 0x11904704u;                      // the synth slot on the screen
-static const u32 MODE_GUI = 0x84d20bc4u;                      // 0 while the synth is the mode on the screen
+static const u32 MODE_GUI = 0x84d21088u;                      // 0 while the synth is the mode on the screen
 static const u32 LFO_ON = 0x84a01114u;                        // + slot: the slot's LFO is on (a byte)
 static const u32 LFO_TYPE = 0x119035a0u;                      // + 4 x slot: the slot's LFO kind
 static const u32 LFO_BLOCK = 0x119037e0u;                     // + 32 x slot: the slot's eight LFO words
@@ -112,7 +112,7 @@ static const u32 FX_TYPE = 0x11904794u;                       // + 4 x slot: the
 static const u32 SYNTH_RECORDS = 0x080235d0u;                 // + 52 x slot: the slot's record (its table at +0, its document at +8)
 static const u32 RANDOM_LATCH = 0x84026b5cu;                  // a byte the stage sets at its start (0x11a0413a): the first random LFO apply of the block takes it and leaves a value for the page (0x8d50bcb4)
 static const u32 LFO_DESCRIPTORS = 0x840af6d4u;               // 48 bytes a kind, 6 a parameter: the lowest and highest value as signed half-words, filled at boot
-static const u32 POWER_POPUP_SHOWN = 0x84c9af40u;             // 1 while the shutdown countdown is on the screen
+static const u32 POWER_POPUP_SHOWN = 0x84c9b3e4u;             // 1 while the shutdown countdown is on the screen
 static const char LOG_FILE[] = "op1f_lfo4";
 static const char LFO_TYPE_KEY[] = "lfo_type";
 
@@ -120,11 +120,11 @@ static const char LFO_TYPE_KEY[] = "lfo_type";
 // object and of the fx-side one (the factories 0x8f00cfae and 0x8f00cf00 write the class after the constructor;
 // the tremolo and midi constructors write their own, the same word), the object's size in words, and the words the
 // kind keeps outside its objects (14.4), which each LFO must have for itself. A kind's name is stock's own and is read
-// where stock keeps the six (packs L3; until then this table carried them): entries of eight bytes at 0x84d251fc, the
+// where stock keeps the six (packs L3; until then this table carried them): entries of eight bytes at 0x84d256c4, the
 // name's address and the kind, in stock's numbering. That table is not in the image: one of the constructors the start
-// code runs before main fills it (0x8fca6224). These are the names stock's lookup 0x8fca618c knows, so a name written
+// code runs before main fills it (0x8fca8044). These are the names stock's lookup 0x8fca618c knows, so a name written
 // into a sound's document is one it takes. `name` says where the name's address stands.
-#define LFO_NAME_ENTRY(kind) ((const char* const*)(0x84d251fcu + 8u * (kind)))
+#define LFO_NAME_ENTRY(kind) ((const char* const*)(0x84d256c4u + 8u * (kind)))
 struct Kind {
     const char* const* name;
     u32 ctor_voice, ctor_fx, vtable_voice, vtable_fx, words;

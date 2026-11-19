@@ -50,7 +50,7 @@ typedef void* (*ObjectFn)();
 typedef void (*NotifyFn)(void* object);
 typedef i32* (*TrackOutputFn)(int track);
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_CLIPS_IDLE ((IntFn)0x8d4ecb7cu)          // [0x8401ea04] == 0; stock selects a track only then
 #define STOCK_TAPE_MODEL ((ObjectFn)0x8c0c1420u)       // the tape model object the screens observe
 #define STOCK_NOTIFY ((NotifyFn)0x8fca00e2u)           // observers redraw

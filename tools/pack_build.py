@@ -173,8 +173,8 @@ ART_ENTRY = struct.Struct("<24s3I")             # the picture's name, its place 
 ART_PATH_AT = 32                                # where the path stands in the head: the place the base writes it at
 PACK_FOLDER = "user/pk/"                        # where the pack files lie on the unit: a pack's path is this and its file's name
 PACK_SCRIPT = os.path.join(ROOT, "linker", "op1f-1.7.0-pack.ld")
-SCRIPT_ORIGIN = "ORIGIN = 0x8d2f36cc, LENGTH = 0x1f0000"
-ROOM_START, ROOM_BYTES = 0x8d2f36cc, 0x1f0000
+SCRIPT_ORIGIN = "ORIGIN = 0x8d2f4234, LENGTH = 0x1f0000"
+ROOM_START, ROOM_BYTES = 0x8d2f4234, 0x1f0000
 # since M1 (module/build_m1_card.h): a pack's card, constant data in its body, whose place is the header's last word
 CARD_MARK = 0x44524143                          # "CARD"
 CARD = struct.Struct("<4I16s3I")                # the mark, the card's bytes, the highest level it uses, the pack's version, its name; then
@@ -198,7 +198,7 @@ FOLDER_NAMES_TAKEN = {"synth": "the firmware's", "drum": "the firmware's", "tape
 SYMBOL = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")  # a name as a source defines it
 RELEASE_NAME, RELEASE_BYTES = "op1f_release", 16                # the text a base pack carries for the start screen, zeros behind it
 RELEASE_FORM = re.compile(r"[0-9A-Za-z._-]{1,8}")               # what the tool takes for one
-LOADER_NAME, LOADER_ADDRESS = "op1f_loader_1", 0x8d2e36cc       # the one name the loader answers for itself: its own first byte
+LOADER_NAME, LOADER_ADDRESS = "op1f_loader_1", 0x8d2e4234       # the one name the loader answers for itself: its own first byte
 LOADER_FAMILY = "op1f_loader_"                                  # every name that begins so is the loader's to keep: a pack that offers one is left out
 
 

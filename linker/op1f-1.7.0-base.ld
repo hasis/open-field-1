@@ -1,10 +1,10 @@
 /* The base's layout for stock OP-1 Field OS 1.7.0+0 (Build J, since J4): the first 64 KiB of the module
- * reservation [0x8d2e36cc, 0x8d4e36cc). The base is the part of our code the installed image carries: the load
+ * reservation [0x8d2e4234, 0x8d4e4234). The base is the part of our code the installed image carries: the load
  * point's stub, the pack loader and the code that applies a pack's table of stock changes. A pack's code is loaded
- * right after it, at 0x8d2f36cc (linker/op1f-1.7.0-pack.ld). */
+ * right after it, at 0x8d2f4234 (linker/op1f-1.7.0-pack.ld). */
 OUTPUT_ARCH(bfin)
 ENTRY(op1f_boot_stub)
-MEMORY { MODULE (rwx) : ORIGIN = 0x8d2e36cc, LENGTH = 0x10000 }
+MEMORY { MODULE (rwx) : ORIGIN = 0x8d2e4234, LENGTH = 0x10000 }
 SECTIONS {
   __module_reserved_start = ORIGIN(MODULE);
   __module_reserved_end = ORIGIN(MODULE) + LENGTH(MODULE);

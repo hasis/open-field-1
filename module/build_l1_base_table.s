@@ -10,8 +10,8 @@
 .global op1f_base_table
 .type op1f_base_table, STT_OBJECT
 op1f_base_table:
-    .long 0x00000010, 0x8490f810, op1f_base_root_child, 0x45513642, 0    /* Ours answers for the folder `packs`, asks a pack that has folders of its own (`fx`, `lfo`), and hands every other name to the firmware's function. */
-    .long 0x00000012, 0x8fcaddea, op1f_base_populate_stub, 0x7edd457d, 0    /* A call to our stub, which makes the firmware's folder as before, then the folder `packs` with the pack files in it, then the folders a pack has of its own. */
+    .long 0x00000010, 0x8490fc4c, op1f_base_root_child, 0xbb0cdc26, 0    /* Ours answers for the folder `packs`, asks a pack that has folders of its own (`fx`, `lfo`), and hands every other name to the firmware's function. */
+    .long 0x00000012, 0x8fcafc0a, op1f_base_populate_stub, 0x7edd457d, 0    /* A call to our stub, which makes the firmware's folder as before, then the folder `packs` with the pack files in it, then the folders a pack has of its own. */
 .size op1f_base_table, .-op1f_base_table
 .global op1f_base_table_end
 .type op1f_base_table_end, STT_OBJECT

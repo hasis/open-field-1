@@ -54,26 +54,26 @@ typedef int (*JsonHasFn)(void* json, const char* key);               // 0x8c0850
 typedef void* (*JsonGetFn)(void* json, const char* key);             // 0x8c084f44
 typedef void* (*JsonAtFn)(void* json, int index);                    // 0x8c084eb0
 typedef int (*JsonIntFn)(void* json);                                // 0x8c084810
-typedef void (*JsonCtorFn)(void* json, int kind);                    // 0x8c085b78: 0 is null, which the first push turns into an array
+typedef void (*JsonCtorFn)(void* json, int kind);                    // 0x8c085ba8: 0 is null, which the first push turns into an array
 typedef void (*JsonFromIntFn)(void* json, int value);                // 0x8c083aec
 typedef void (*JsonPushFn)(void* array, void* value);                // 0x8c085d24
 typedef u32 (*JsonAssignFn)(void* target, void* value);              // 0x8c084588; what it leaves in R0 is handed back to 0x8d4f2a00, which returns it
-typedef void (*JsonDtorFn)(void* json);                              // 0x8c0844b0
+typedef void (*JsonDtorFn)(void* json);                              // 0x8c0844e0
 typedef int (*JsonReadFileFn)(const char* path, void* json);         // 0x8c0534a0: the file parsed into the json, non-zero on success
 typedef int (*JsonReadRawFn)(void* a, void* path_string, void* json, int flag);   // 0x8c0828b0: the reader under it, as the synth's patch job calls it (R0 to R2 and one word on the stack, as 0x8c0534a0 calls it at 0x8c05356c); non-zero on success
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_JSON_SIZE ((JsonSizeFn)0x8c084bf2u)
 #define STOCK_JSON_LOOKUP ((JsonLookupFn)0x8c085e54u)
 #define STOCK_JSON_HAS ((JsonHasFn)0x8c085038u)
 #define STOCK_JSON_GET ((JsonGetFn)0x8c084f44u)
 #define STOCK_JSON_AT ((JsonAtFn)0x8c084eb0u)
 #define STOCK_JSON_INT ((JsonIntFn)0x8c084810u)
-#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085b78u)
+#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085ba8u)
 #define STOCK_JSON_FROM_INT ((JsonFromIntFn)0x8c083aecu)
 #define STOCK_JSON_PUSH ((JsonPushFn)0x8c085d24u)
 #define STOCK_JSON_ASSIGN ((JsonAssignFn)0x8c084588u)
-#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844b0u)
+#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844e0u)
 #define STOCK_JSON_READ_FILE ((JsonReadFileFn)0x8c0534a0u)
 #define STOCK_JSON_READ_RAW ((JsonReadRawFn)0x8c0828b0u)
 #define STOCK_SYNTH_RECORDS 0x080235d0u                              // eight records of 52 bytes, the document at +8

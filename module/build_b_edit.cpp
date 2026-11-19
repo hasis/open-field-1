@@ -58,7 +58,7 @@ typedef i32 (*TapeIoFn)(u32 track, u32 byte_offset, u32 length, void* buffer);  
 typedef void (*InvalidateFn)(i32 start, i32 end);
 typedef void* (*MemsetFn)(void* destination, int value, u32 count);
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_OPEN_PARTITION ((OpenPartitionFn)0x8d4ffea8u)             // as the lift helper calls it at 0x8f01ef6c
 #define STOCK_PARTITION_READ ((PartitionIoFn)0x8d4ff528u)
 #define STOCK_PARTITION_WRITE ((PartitionIoFn)0x8d4ffa28u)

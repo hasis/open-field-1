@@ -49,8 +49,8 @@
 //   * Both sound controllers (synth, vtable 0x8401364c; drum, 0x8400e88c) share the key-down handler 0x8c0cf4cc and
 //     the key-up 0x8c0ce984; their shifted key-down (0x8c0cef50 / 0x8c0b64e6) and encoder (0x8c0d50a8 / 0x8c0b6cfc)
 //     handlers differ. The host is the word at this + 0xc (0 synth, else drum), the page at this + 0x28 (0 engine,
-//     1 envelope, 2 effect, 3 lfo). The dispatchers 0x8c0b1320 (key-down), 0x8c0b1390 (shifted key-down) and
-//     0x8c0b13c4 (key-up) call the current controller's virtual with (this, event*) or (this, key), the key the
+//     1 envelope, 2 effect, 3 lfo). The dispatchers 0x8c0b1ae8 (key-down), 0x8c0b1b58 (shifted key-down) and
+//     0x8c0b1b8c (key-up) call the current controller's virtual with (this, event*) or (this, key), the key the
 //     first word of the event (the handlers read nothing else of it), and run a fallback when the handler returns
 //     0. The keys: T1..T4 = 6..9 (T3 = 8 sets page 2, and on page 2 toggles fx_active through the controller's
 //     virtual at vtable + 0x50); the encoder handler gets (this, index + 4 while shift is held, delta). A knob's
@@ -77,7 +77,7 @@
 //     from its name, the parameter words, the on-off byte and, for the slot that is played, the effect's object
 //     built anew. The effect browser and the loading of a preset go the same way. A key the firmware does not know
 //     is not kept in such a document from one start to the next, which is why the chain has a file of its own
-//     (below). The effects' names come from the firmware's table at 0x8490de4c, in the order 0 delay, 1 grid,
+//     (below). The effects' names come from the firmware's table at 0x8490e288, in the order 0 delay, 1 grid,
 //     2 punch, 3 phone, 4 spring, 5 mother, 6 nitro, 7 cwo, 8 vocoder, 9 terminal, 10 fazer.
 //
 // H1's design:
@@ -154,16 +154,16 @@ typedef int (*JsonHasFn)(void* json, const char* key);               // 0x8c0850
 typedef void* (*JsonGetFn)(void* json, const char* key);             // 0x8c084f44
 typedef void* (*JsonAtFn)(void* json, int index);                   // 0x8c084eb0
 typedef int (*JsonIntFn)(void* json);                                // 0x8c084810
-typedef void (*JsonCtorFn)(void* json, int kind);                    // 0x8c085b78(json, kind): a fresh value of that kind; 0 is null, which the first push turns into an array
+typedef void (*JsonCtorFn)(void* json, int kind);                    // 0x8c085ba8(json, kind): a fresh value of that kind; 0 is null, which the first push turns into an array
 typedef void (*JsonFromIntFn)(void* json, int value);                // 0x8c083aec
 typedef void (*JsonPushFn)(void* array, void* value);                // 0x8c085d24
 typedef void (*JsonAssignFn)(void* target, void* value);             // 0x8c084588
-typedef void (*JsonDtorFn)(void* json);                              // 0x8c0844b0
+typedef void (*JsonDtorFn)(void* json);                              // 0x8c0844e0
 typedef int (*JsonReadFileFn)(const char* path, void* json);         // 0x8c0534a0: the file parsed into the json, non-zero on success
-typedef int (*JsonWriteFileFn)(void* path_string, void* json);       // 0x8c053138: the json written to the path, a stock string object
-typedef void (*StringCtorFn)(void* out, const char* text);           // 0x8c03e40c: a stock string object from text
+typedef int (*JsonWriteFileFn)(void* path_string, void* json);       // 0x8c053168: the json written to the path, a stock string object
+typedef void (*StringCtorFn)(void* out, const char* text);           // 0x8c03e434: a stock string object from text
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_BUILD_PRODUCER ((BuildProducerFn)0x8d5041d0u)
 #define STOCK_SET_ACTIVE_DOC ((SetActiveDocFn)0x8d4f2b04u)
 #define STOCK_SET_PARAMS_DOC ((SetParamsDocFn)0x8d4f2a7cu)
@@ -177,18 +177,18 @@ typedef void (*StringCtorFn)(void* out, const char* text);           // 0x8c03e4
 #define STOCK_JSON_GET ((JsonGetFn)0x8c084f44u)
 #define STOCK_JSON_AT ((JsonAtFn)0x8c084eb0u)
 #define STOCK_JSON_INT ((JsonIntFn)0x8c084810u)
-#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085b78u)
+#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085ba8u)
 #define STOCK_JSON_FROM_INT ((JsonFromIntFn)0x8c083aecu)
 #define STOCK_JSON_PUSH ((JsonPushFn)0x8c085d24u)
 #define STOCK_JSON_ASSIGN ((JsonAssignFn)0x8c084588u)
-#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844b0u)
+#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844e0u)
 #define STOCK_JSON_TO_STRING ((JsonToStringFn)0x8c084752u)
 #define STOCK_FX_TYPE_OF ((FxTypeOfNameFn)0x8fca5ce8u)
 #define STOCK_JSON_BOOL ((JsonBoolFn)0x8c084b64u)
 #define STOCK_JSON_SIZE ((JsonSizeFn)0x8c084bf2u)
 #define STOCK_JSON_READ_FILE ((JsonReadFileFn)0x8c0534a0u)
-#define STOCK_JSON_WRITE_FILE ((JsonWriteFileFn)0x8c053138u)
-#define STOCK_STRING_CTOR ((StringCtorFn)0x8c03e40cu)
+#define STOCK_JSON_WRITE_FILE ((JsonWriteFileFn)0x8c053168u)
+#define STOCK_STRING_CTOR ((StringCtorFn)0x8c03e434u)
 #define RD32(a) (*(volatile u32*)(a))
 #define RD8(a) (*(volatile u8*)(a))
 #define WR32(a, v) (*(volatile u32*)(a) = (u32)(v))
@@ -213,12 +213,12 @@ enum { KEY_T1 = 6, KEY_T3 = 8, KEY_CLICK0 = 54, KEY_PRESS0 = 61, PAGE_FX = 2, PA
 static const u32 LFO_TYPE_ARRAY[HOSTS] = { 0x119035a0u, 0x119035c0u }, LFO_BLOCK[HOSTS] = { 0x119037e0u, 0x11903ae0u };
 static const u32 FX_DESCRIPTORS = 0x840afbf4u, LFO_DESCRIPTORS = 0x840af6d4u;
 // The six LFO kinds' names are stock's own and are read where stock keeps them (packs L3; until then this unit carried
-// them, in stock's order): six entries of eight bytes at 0x84d251fc, the name's address and the kind. That table is not in the image: one of the
-// constructors the start code runs before main fills it (0x8fca6224, the word at 0x08002424 of the constructors' table;
+// them, in stock's order): six entries of eight bytes at 0x84d256c4, the name's address and the kind. That table is not in the image: one of the
+// constructors the start code runs before main fills it (0x8fca8044, the word at 0x08002424 of the constructors' table;
 // the walk is 0x8fcc4dd0, called at 0x11a00152 right before main). Stock's own lookup of a kind by its name, 0x8fca618c,
 // walks the same six entries. This
-// table says where each name's address stands. The effects' names come from stock's table 0x8490de4c (fx_name).
-#define LFO_NAME_ENTRY(kind) ((const char* const*)(0x84d251fcu + 8u * (kind)))
+// table says where each name's address stands. The effects' names come from stock's table 0x8490e288 (fx_name).
+#define LFO_NAME_ENTRY(kind) ((const char* const*)(0x84d256c4u + 8u * (kind)))
 static const char* const* const LFO_NAMES[6] = { LFO_NAME_ENTRY(0), LFO_NAME_ENTRY(1), LFO_NAME_ENTRY(2), LFO_NAME_ENTRY(3), LFO_NAME_ENTRY(4), LFO_NAME_ENTRY(5) };
 #define RD16(a) (*(volatile u16*)(a))
 enum { CEILING_CYCLES = 200000, BLOCK_CYCLES = 580500, REST_FRAMES = 9, SAVE_DELAY_FRAMES = 30, FLASH_FRAMES = 60, PRINT_FRAMES = 232 };
@@ -230,16 +230,16 @@ enum { SAVE_SHOW_MS = 200, SAVE_HOLD_MS = 700, SAVED_MS = 1000 };               
 enum { SAVE_NONE = OP1F_SAVE_NONE, SAVE_SAVING = OP1F_SAVE_SAVING, SAVE_SAVED = OP1F_SAVE_SAVED };   // the save screen's states (the header's, for the presets unit)
 // H6 (section 22): the presets as files, one per slot, in the module's folder (the path user/fx/NN.json has 15 characters: inside a stock string's own buffer, nothing to free).
 enum { PRESET_FORMAT = 1, JSON_OBJECT_KIND = 7, JSON_STRING_KIND = 4, JSON_BOOL_KIND = 5 };
-static const char FX_FOLDER[] = "user/fx/";                                       // with the trailing slash: createFolderRecursive (0x8c05203c) makes a component when a slash ends it (H6 passed user/fx and only user was made)
+static const char FX_FOLDER[] = "user/fx/";                                       // with the trailing slash: createFolderRecursive (0x8c05206c) makes a component when a slash ends it (H6 passed user/fx and only user was made)
 static const char FX_PATH_PREFIX[] = "user/fx/";
 static const char KEY_FORMAT[] = "op1f_fx_preset", KEY_NAME[] = "name", KEY_ORDER[] = "order", KEY_WAGONS[] = "wagons", KEY_FX[] = "fx", KEY_ON[] = "on", KEY_PARAMS[] = "params";
-typedef int (*MakeFoldersFn)(const char* path);                                   // 0x8c05203c: createFolderRecursive (FileManager.cpp), every component made when missing
-typedef int (*FileSizeFn)(const char* path);                                      // 0x8c051f6c: the file's size, -1 when it is not there
+typedef int (*MakeFoldersFn)(const char* path);                                   // 0x8c05206c: createFolderRecursive (FileManager.cpp), every component made when missing
+typedef int (*FileSizeFn)(const char* path);                                      // 0x8c051f9c: the file's size, -1 when it is not there
 typedef u32 (*FileMtimeFn)(const char* path);                                     // 0x8fcba530: the file's modification time, 0 when it is not there
 typedef void (*JsonFromCstrFn)(void* json, const char* text);                     // 0x8c084400: the value becomes a string copied from the text (the kind 4)
 typedef void (*JsonFromBoolFn)(void* json, int value);                            // 0x8c083abc: the value becomes a bool (the kind 5)
-#define STOCK_MAKE_FOLDERS ((MakeFoldersFn)0x8c05203cu)
-#define STOCK_FILE_SIZE ((FileSizeFn)0x8c051f6cu)
+#define STOCK_MAKE_FOLDERS ((MakeFoldersFn)0x8c05206cu)
+#define STOCK_FILE_SIZE ((FileSizeFn)0x8c051f9cu)
 #define STOCK_FILE_MTIME ((FileMtimeFn)0x8fcba530u)
 #define STOCK_JSON_FROM_CSTR ((JsonFromCstrFn)0x8c084400u)
 #define STOCK_JSON_FROM_BOOL ((JsonFromBoolFn)0x8c083abcu)
@@ -250,8 +250,8 @@ extern "C" u32 __attribute__((weak)) op1f_disk_refused asm("op1f_disk_refused");
 enum { KNOB_BLUE = 0, KNOB_OCHRE = 1, KNOB_GREY = 2, KNOB_RED = 3 };
 static const char ALPHABET[] = " abcdefghijklmnopqrstuvwxyz0123456789-.";          // the rename editor's letters, in the font's lowercase (the OS font keeps the capitals' shapes at the lowercase codes; the uppercase codes are icons: H5b)
 enum { ALPHABET_COUNT = 39 };
-typedef void (*RequestScreenFn)();                                                   // 0x8c0b1d8c: the GUI asks the current controller's screen-id virtual and queues the screen (it runs after key events; the module calls it after a change at a key release)
-#define STOCK_REQUEST_SCREEN ((RequestScreenFn)0x8c0b1d8cu)
+typedef void (*RequestScreenFn)();                                                   // 0x8c0b2554: the GUI asks the current controller's screen-id virtual and queues the screen (it runs after key events; the module calls it after a change at a key release)
+#define STOCK_REQUEST_SCREEN ((RequestScreenFn)0x8c0b2554u)
 // J5i: stock makes the request on the thread that handles key events, and the request's queue takes one writer at a
 // time: its push (0x8fc232b4) stops the OS with "already pushing" when a second one enters (docs/07, "The screen
 // request's queue"). A request from a frame function, which runs on the display thread, is made with interrupts
@@ -277,15 +277,15 @@ enum { NITRO_STATIC_WORDS = 3 };
 typedef void* (*HeapMallocFn)(int heap_index, u32 size);                          // 0x8fcc3c48 (build_b_cache.cpp)
 typedef void (*RegionCtorFn)(void* region);
 #define STOCK_HEAP_MALLOC ((HeapMallocFn)0x8fcc3c48u)
-typedef void (*FreeFn)(void* block);                                               // 0x8d4e5864: the match of 0x8d4e5854, the allocator stock's strings use
-#define STOCK_FREE ((FreeFn)0x8d4e5864u)
+typedef void (*FreeFn)(void* block);                                               // 0x8d4e63cc: the match of 0x8d4e63bc, the allocator stock's strings use
+#define STOCK_FREE ((FreeFn)0x8d4e63ccu)
 extern "C" volatile u32 op1f_spring_base asm("op1f_spring_base");                  // read by the stubs of build_h_regions.s in place of stock's immediates
 extern "C" volatile u32 op1f_mother_base asm("op1f_mother_base");
 volatile u32 op1f_spring_base = SPRING_BASE_STOCK;
 volatile u32 op1f_mother_base = MOTHER_BASE_STOCK;
-static const u32 MODE_GUI = 0x84d20bc4u, MODE_AUDIO = 0x11902da4u, FX_PRODUCER = 0x84a03844u, STOCK_CTX = 0x11904754u;
-static const u32 L_BUS = 0x11902ba0u, R_BUS = 0x11902ca0u, FX_NAME_TABLE = 0x8490de4cu;
-static const u32 POWER_POPUP_SHOWN = 0x84c9af40u;             // the power popup's byte: 1 while the countdown popup is on the screen (set by 0x8fc6144c, cleared by 0x8fc61438)
+static const u32 MODE_GUI = 0x84d21088u, MODE_AUDIO = 0x11902da4u, FX_PRODUCER = 0x84a03844u, STOCK_CTX = 0x11904754u;
+static const u32 L_BUS = 0x11902ba0u, R_BUS = 0x11902ca0u, FX_NAME_TABLE = 0x8490e288u;
+static const u32 POWER_POPUP_SHOWN = 0x84c9b3e4u;             // the power popup's byte: 1 while the countdown popup is on the screen (set by 0x8fc6144c, cleared by 0x8fc61438)
 
 struct HostAddr {
     u32 slot_word, built_slot, type_array, param_block, fx_active, patch_table;
@@ -1667,7 +1667,7 @@ extern "C" int op1f_fx_encoder(void* self, int index, int delta) {
 // integers, word >>> 16) or an empty array for a slot the module has not seen. Written by stock's json file writer
 // as the slots files are, read by its reader at the first reconcile (the boot's first apply, 1.8 s in, on the main
 // thread); a missing or damaged file leaves every slot to its document. A value's kind is its byte at +4: 0 null (what
-// 0x8c085b78(json, 0) makes; the first push turns it into an array), 1 an integer as 0x8c083aec makes it, 2 unsigned,
+// 0x8c085ba8(json, 0) makes; the first push turns it into an array), 1 an integer as 0x8c083aec makes it, 2 unsigned,
 // 3 float, 6 an array, 7 an object. An array is checked for by its kind before the size read (the size getter's
 // table walks the list for 6 and returns the kind byte for the rest); the integer getter 0x8c084810 needs no check:
 // it converts the kinds 1, 2 and 3 (a parsed number is a 2 or a 3, so H1e's check against a fresh integer's kind lost
@@ -1974,7 +1974,7 @@ static int row_of_slot(int slot) {                                          // t
 }
 
 // a json string's characters: a stock string object has its data inline at +4 up to fifteen characters, else a
-// pointer there; the length at +0x14 (0x8c03e40c)
+// pointer there; the length at +0x14 (0x8c03e434)
 static void json_text(void* entry, char* out, int max) {
     u32 str[8];
     for (int i = 0; i < 8; ++i) str[i] = 0;

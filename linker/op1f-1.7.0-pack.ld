@@ -1,10 +1,10 @@
 /* A pack's layout for stock OP-1 Field OS 1.7.0+0 (Build J, since J4): the module reservation after the base's
- * 64 KiB, [0x8d2f36cc, 0x8d4e36cc). The base (linker/op1f-1.7.0-base.ld) reads the pack file at start-up, puts
+ * 64 KiB, [0x8d2f4234, 0x8d4e4234). The base (linker/op1f-1.7.0-base.ld) reads the pack file at start-up, puts
  * its bytes here, clears the zeroed data after them and applies the pack's table of stock changes. The address is
  * fixed: the base refuses a pack linked for another one. */
 OUTPUT_ARCH(bfin)
 ENTRY(field_module_entry)
-MEMORY { MODULE (rwx) : ORIGIN = 0x8d2f36cc, LENGTH = 0x1f0000 }
+MEMORY { MODULE (rwx) : ORIGIN = 0x8d2f4234, LENGTH = 0x1f0000 }
 SECTIONS {
   __module_reserved_start = ORIGIN(MODULE);
   __module_reserved_end = ORIGIN(MODULE) + LENGTH(MODULE);

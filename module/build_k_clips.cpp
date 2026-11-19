@@ -87,8 +87,8 @@ typedef void* (*TapeDocFn)();                                          // 0x8d4f
 typedef void (*DbSetFn)(int db, const char* key, void* value);         // 0x8d4f13bc: the member made or found, assigned, the db marked
 typedef int (*DbClearFn)(int db, const char* key);                     // 0x8d4f12d8: the member, an array, made empty
 typedef int (*MountedTapeFn)();                                        // 0x8fc1fea8: the mounted tape's index, -1 for none
-typedef void (*JsonCtorFn)(void* json, int kind);                      // 0x8c085b78: 0 a null, 6 an array
-typedef void (*JsonDtorFn)(void* json);                                // 0x8c0844b0
+typedef void (*JsonCtorFn)(void* json, int kind);                      // 0x8c085ba8: 0 a null, 6 an array
+typedef void (*JsonDtorFn)(void* json);                                // 0x8c0844e0
 typedef int (*JsonHasFn)(void* json, const char* key);                 // 0x8c085038, of an object
 typedef void* (*JsonGetFn)(void* json, const char* key);               // 0x8c084f44: the member
 typedef void* (*JsonAtFn)(void* json, int index);                      // 0x8c084eb0: the array's element
@@ -98,13 +98,13 @@ typedef int (*JsonReadFileFn)(const char* path, void* json);           // 0x8c05
 typedef void* (*JsonLookupFn)(void* json, const char* key);            // 0x8c085e54: the member, made when it is not there
 typedef void (*JsonAssignFn)(void* target, void* value);               // 0x8c084588
 typedef void (*JsonPushFn)(void* array, void* value);                  // 0x8c085d24: a copy of the value at the array's end
-typedef int (*JsonWriteFileFn)(void* path_string, void* json);         // 0x8c053138: a temporary, then a rename; 0 when that fails
-typedef void (*StringCtorFn)(void* out, const char* text);             // 0x8c03e40c: a stock string object from text
-typedef void (*FreeFn)(void* block);                                   // 0x8d4e5864: the match of the allocator stock's strings use
-typedef i32 (*FileSizeFn)(const char* path);                           // 0x8c051f6c: the bytes, -1 when there is no such file
+typedef int (*JsonWriteFileFn)(void* path_string, void* json);         // 0x8c053168: a temporary, then a rename; 0 when that fails
+typedef void (*StringCtorFn)(void* out, const char* text);             // 0x8c03e434: a stock string object from text
+typedef void (*FreeFn)(void* block);                                   // 0x8d4e63cc: the match of the allocator stock's strings use
+typedef i32 (*FileSizeFn)(const char* path);                           // 0x8c051f9c: the bytes, -1 when there is no such file
 typedef u32 (*FloatFromIntFn)(i32 value);                              // ROM 0x04021854: the float of an int, as bits
 
-#define STOCK_LOG ((LogFn)0x8c0539f0u)
+#define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_CLIPS_LOAD ((ClipsLoadFn)0x8d4edf1cu)
 #define STOCK_CLIP_FILL ((ClipFillFn)0x8d4ecc80u)
 #define STOCK_CLIP_SET ((ClipSetFn)0x8d4ede24u)
@@ -114,8 +114,8 @@ typedef u32 (*FloatFromIntFn)(i32 value);                              // ROM 0x
 #define STOCK_DB_SET ((DbSetFn)0x8d4f13bcu)
 #define STOCK_DB_CLEAR ((DbClearFn)0x8d4f12d8u)
 #define STOCK_MOUNTED_TAPE ((MountedTapeFn)0x8fc1fea8u)
-#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085b78u)
-#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844b0u)
+#define STOCK_JSON_CTOR ((JsonCtorFn)0x8c085ba8u)
+#define STOCK_JSON_DTOR ((JsonDtorFn)0x8c0844e0u)
 #define STOCK_JSON_HAS ((JsonHasFn)0x8c085038u)
 #define STOCK_JSON_GET ((JsonGetFn)0x8c084f44u)
 #define STOCK_JSON_AT ((JsonAtFn)0x8c084eb0u)
@@ -125,10 +125,10 @@ typedef u32 (*FloatFromIntFn)(i32 value);                              // ROM 0x
 #define STOCK_JSON_LOOKUP ((JsonLookupFn)0x8c085e54u)
 #define STOCK_JSON_ASSIGN ((JsonAssignFn)0x8c084588u)
 #define STOCK_JSON_PUSH ((JsonPushFn)0x8c085d24u)
-#define STOCK_JSON_WRITE_FILE ((JsonWriteFileFn)0x8c053138u)
-#define STOCK_STRING_CTOR ((StringCtorFn)0x8c03e40cu)
-#define STOCK_FREE ((FreeFn)0x8d4e5864u)
-#define STOCK_FILE_SIZE ((FileSizeFn)0x8c051f6cu)
+#define STOCK_JSON_WRITE_FILE ((JsonWriteFileFn)0x8c053168u)
+#define STOCK_STRING_CTOR ((StringCtorFn)0x8c03e434u)
+#define STOCK_FREE ((FreeFn)0x8d4e63ccu)
+#define STOCK_FILE_SIZE ((FileSizeFn)0x8c051f9cu)
 #define STOCK_FLOAT_FROM_INT ((FloatFromIntFn)0x04021854u)
 #define STOCK_CLIPS_KEY ((const char*)0x8401ea0cu)                     // stock's own text "clips", the pointer its four functions pass
 #define STOCK_STORE (*(u8* volatile*)0x8401ea08u)                      // s_clips_instance: the current snapshot's store, 0 before the first
