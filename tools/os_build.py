@@ -16,13 +16,17 @@ The sources name addresses of OS 1.7.0. For another version, this tool:
 
 With --check it writes nothing back and answers 0 when what it built is what the checkout holds.
 
-Only the loader, the image and the base move: the feature packs name addresses the map does not hold. Nothing of the
+With --packs '8 tracks,fx train' it also moves those feature packs, from profiles/op1f-<os>-features-map.json beside
+the base map: their tables are made from the target's profile and the packs built with the base's tools. The profile
+is then written back as profiles/op1f-<os>-features.json (the one without the packs stays as it is), and the packs go
+to --packs-out, a folder outside the checkout: none is written into builder/. The other feature packs do not move:
+they name addresses no map holds. Nothing of the
 firmware goes into the checkout: the profile holds addresses and sums, the map addresses only. Standard library only.
 """
 import argparse, filecmp, hashlib, json, os, shutil, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-COPY = ('tools', 'module', 'linker', 'packs', 'profiles', 'builder', 'build.json')
+COPY = ('tools', 'module', 'linker', 'packs', 'profiles', 'builder', 'build.json', 'pictures')
 LOADER_SOURCES = ['module/build_j_boot.s', 'module/build_j_base.s', 'module/build_m4_loader.cpp', 'module/build_k6_base_disk.s',
                   'module/build_m1_loader_disk.cpp', 'module/build_l1_base_table.s', 'module/build_j5b_base.s',
                   'module/build_l1_base_text_table.s']
@@ -44,6 +48,8 @@ def main():
     ap.add_argument('--target', required=True, help='your own os.ldr of that version')
     ap.add_argument('--loader-version', default='v3', help="the loader's version name (default v3, as the 1.7.0 one)")
     ap.add_argument('--check', action='store_true', help='write nothing back; answer 0 when the checkout holds the same')
+    ap.add_argument('--packs', default='', help="feature packs to move too, by name, comma-separated: '8 tracks,fx train'")
+    ap.add_argument('--packs-out', help='with --packs: a folder outside the checkout for the built packs')
     a = ap.parse_args()
     mpath = os.path.join(ROOT, 'profiles', 'op1f-%s-map.json' % a.os)
     doc = json.load(open(mpath))
@@ -63,20 +69,39 @@ def main():
 
     py = [sys.executable, '-I']
     print('os_build: OS %s in %s' % (a.os, os.path.relpath(work, ROOT)))
-    print(run(py + ['tools/os_retarget.py', '--map', mpath, '--target', a.target, '--version', doc['to']['firmware_version']], work).splitlines()[0])
+    packs = [p for p in a.packs.split(',') if p]
+    maps, groups, tables = ['--map', mpath], 'loader,image,base', list(TABLES)
+    if packs:
+        fpath = os.path.join(ROOT, 'profiles', 'op1f-%s-features-map.json' % a.os)
+        fdoc = json.load(open(fpath))
+        if fdoc['to']['stock_sha256'] != sha: raise SystemExit('os_build: %s is for another file' % os.path.relpath(fpath, ROOT))
+        for p in packs:
+            if p not in fdoc['groups']: raise SystemExit("os_build: no map holds the pack '%s'" % p)
+            tables += [s for s in json.load(open(os.path.join(ROOT, 'packs', p + '.json')))['sources'] if s.startswith('module/build_l3_') and s.endswith('_table.s')]
+        maps += ['--map', fpath]; groups += ',' + ','.join(packs)
+    out_lines = run(py + ['tools/os_retarget.py'] + maps + ['--groups', groups, '--target', a.target, '--version', doc['to']['firmware_version']], work).splitlines()
+    print('\n'.join(l for l in out_lines if l.startswith(('target', 'copies'))))
     prof = 'profiles/op1f-1.7.0.json'                           # the copy's profile: rewritten for the target, under the name its tools know
-    for t in TABLES: run(py + ['tools/table_build.py', '--profile', prof, '--table', t], work)
+    for t in tables: run(py + ['tools/table_build.py', '--profile', prof, '--table', t], work)
     os.makedirs(os.path.join(work, 'build'), exist_ok=True)
     run(py + ['tools/module_build.py', '--name', 'build_m4_loader', '--out', 'build', '--linker', 'linker/op1f-1.7.0-base.ld', '--include', 'module'] + LOADER_SOURCES, work)
     out = os.path.join(work, 'out'); os.makedirs(out)
     run(py + ['tools/pack_build.py', 'build3', '--recipe', 'packs/base.json', '--profile', prof, '--out-dir', 'out'], work)
+    if packs:
+        recipes = sum((['--recipe', 'packs/%s.json' % p] for p in packs), [])
+        print('\n'.join(run(py + ['tools/pack_build.py', 'build3'] + recipes + ['--profile', prof, '--out-dir', 'out/packs'], work).strip().splitlines()))
     print(run(py + ['tools/place_sum.py', '--stock', a.target, '--profile', prof], work).strip().splitlines()[-1])
     blob = 'loader-%s-%s.bin' % (a.os, a.loader_version)
     shutil.copy2(os.path.join(work, 'build', 'build_m4_loader.bin'), os.path.join(out, blob))
     run(['node', 'builder/write-manifest.mjs', '--loader', 'out/' + blob, '--elf', 'build/build_m4_loader.elf', '--version', a.loader_version,
          '--stock', a.target, '--status', 'ran on a unit (2026-11-19)'], work)
 
-    made = {os.path.join('profiles', 'op1f-%s.json' % a.os): os.path.join(work, prof),
+    if packs and a.packs_out and not a.check:
+        os.makedirs(a.packs_out, exist_ok=True)
+        for p in packs:
+            shutil.copy2(os.path.join(work, 'out', 'packs', p + '.pack'), os.path.join(a.packs_out, p + '.pack'))
+            print('packed     ' + os.path.join(a.packs_out, p + '.pack'))
+    made = {os.path.join('profiles', 'op1f-%s%s.json' % (a.os, '-features' if packs else '')): os.path.join(work, prof),
             os.path.join('builder', blob): os.path.join(work, 'builder', blob),
             os.path.join('builder', 'loader-%s-%s.json' % (a.os, a.loader_version)): os.path.join(work, 'builder', 'loader-%s-%s.json' % (a.os, a.loader_version)),
             os.path.join('builder', 'base-%s.pack' % a.os): os.path.join(out, 'base.pack')}

@@ -61,13 +61,18 @@ def rewrite_halves(text, amap):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--map', required=True)
+    ap.add_argument('--map', required=True, action='append', help='repeatable: the maps are joined (the base map, then a pack map)')
     ap.add_argument('--target', required=True)
     ap.add_argument('--version', required=True)
     ap.add_argument('--groups', default='loader,image,base')
     a = ap.parse_args()
-    doc = json.load(open(a.map))
-    amap = {int(k, 16): int(v, 16) for k, v in (doc['map'] if 'map' in doc else doc).items()}
+    amap = {}
+    for path in a.map:
+        doc = json.load(open(path))
+        part = {int(k, 16): int(v, 16) for k, v in (doc['map'] if 'map' in doc else doc).items()}
+        clash = [k for k in part if k in amap and amap[k] != part[k]]
+        if clash: raise SystemExit('the maps disagree on %s' % ', '.join('%#x' % k for k in clash))
+        amap.update(part)
     groups = set(a.groups.split(','))
     tgt = Image(a.target)
     data = tgt.data
