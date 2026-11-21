@@ -190,7 +190,13 @@ struct Live {
 
 static Wagon wagons[TRACKS][WAGONS];       // the mounted tape's trains
 static volatile u32 order_word[TRACKS];    // byte p = the knob at position p; written whole
-static Live live[TRACKS][WAGONS];
+// tape train 12: the instances (34 KB) are working memory (the recipe's memory ask, level 6), not the pack's zeroed
+// data: it comes from the unit's heap, not the packs' room. tt_frame takes it once the base hands it over (cleared);
+// until then, and for good when it is refused, the pack does nothing: no train runs (any_live stays 0), the keys are
+// the unit's, and the log says so. The audio thread reaches it only through any_live's bits, set after it came.
+enum { ASK_MEMORY = 2, MEMORY_WAIT = 600 };   // its ask (after the keeps and the tapes); frames before "refused" is said (~10 s)
+static Live (*volatile live)[WAGONS];
+static_assert(sizeof(Live) * TRACKS * WAGONS <= 34048u, "the recipe's memory ask (34048 bytes) holds the instances");
 static volatile u32 any_live;              // a bit for each slot that has an instance published
 static volatile u32 blocks, blocks_run;    // blocks seen, blocks in which a train ran
 static volatile u32 cycles_max[TRACKS];    // the longest train of a track in this period (the frame reads and clears)
@@ -359,7 +365,7 @@ extern "C" FloatList* op1f_tt_plate_values(FloatList* list) {
 extern "C" FloatList* op1f_tt_plate_levels(FloatList* list, int count) asm("op1f_tt_plate_levels");
 extern "C" FloatList* op1f_tt_plate_levels(FloatList* list, int count) {
     int t, k;
-    if (plate_wagon(&t, &k) == 0 || list == 0 || list->begin == 0) return list;
+    if (live == 0 || plate_wagon(&t, &k) == 0 || list == 0 || list->begin == 0) return list;
     int n = (int)(list->end - list->begin);
     if (n > count) n = count;
     if (n > LEVEL_WORDS * 2) n = LEVEL_WORDS * 2;
@@ -462,7 +468,7 @@ static void tap(int t, int k, int shifted) {
 
 extern "C" int tt_input(const Op1fInput* e) OP1F_NAMED("tt_input");
 extern "C" int tt_input(const Op1fInput* e) {
-    if (e->bytes < (u32)INPUT_LEVEL_2) return 0;
+    if (e->bytes < (u32)INPUT_LEVEL_2 || live == 0) return 0;     // no working memory (yet): the keys are the unit's
     u32 now = op1f_ms();
     int click = e->key >= (u32)KEY_CLICK_1 && e->key <= (u32)KEY_CLICK_4 ? (int)(e->key - KEY_CLICK_1) : -1;
     int press = e->key >= (u32)KEY_PRESS_1 && e->key <= (u32)KEY_PRESS_4 ? (int)(e->key - KEY_PRESS_1) : -1;
@@ -942,6 +948,15 @@ static void dress(void* d, int t) {
 extern "C" void tt_frame(const Op1fFrame* now) OP1F_NAMED("tt_frame");
 extern "C" void tt_frame(const Op1fFrame* now) {
     if (now->bytes < (u32)FRAME_LEVEL_3) return;
+    if (live == 0) {                                               // tape train 12: the working memory, once handed over
+        static u32 waited = 0;
+        live = (Live(*)[WAGONS])op1f_memory(&op1f_card_tape_train, ASK_MEMORY);
+        if (live == 0) {
+            if (++waited == (u32)MEMORY_WAIT) op1f_log(2, LOG_FILE, 14, "tape train: no working memory (%u bytes) after %u frames: no train runs", (u32)sizeof(Live) * TRACKS * WAGONS, waited);
+            return;
+        }
+        op1f_log(3, LOG_FILE, 14, "tape train: working memory %u bytes at 0x%08x", (u32)sizeof(Live) * TRACKS * WAGONS, (u32)live);
+    }
     ++st.frames;
     if (!st.asked) {
         st.asked = 1;

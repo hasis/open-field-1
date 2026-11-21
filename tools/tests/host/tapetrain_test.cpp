@@ -1,4 +1,4 @@
-// Host test of tape train 11's value (module/build_t_tape.cpp): the trains written as the tape's value tape_train and
+// Host test of tape train 12's value (module/build_t_tape.cpp): the trains written as the tape's value tape_train and
 // read back, a value of another form refused with the trains left as they were, and tape train 10's file read.
 //   em++ -std=c++11 -DOP1F_HOST -I module tools/tests/host/tapetrain_test.cpp -o <out>.js && node <out>.js
 // tools/tests/test_tapes.py runs it so where both are at hand.
@@ -29,6 +29,7 @@ extern "C" void op1f_page_close(const Op1fCard*) {}
 extern "C" int op1f_text(void*, const char*, const char*, int) { return 0; }
 
 int main() {
+    static Live host_live[TRACKS][WAGONS]; live = host_live;                      // tape train 12: its working memory, here the test's own
     clear_trains();
     text_of(st.text);
     assert(!strcmp(st.text, "[1,null,null,null,null,null,null,null,null]"));

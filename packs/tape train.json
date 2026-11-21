@@ -1,7 +1,7 @@
 {
-  "about": "The effect train on the tape tracks: up to four effects on each of tracks 1 to 4, and 5 to 8 with the pack 8 tracks: the firmware's delay, grid, punch, phone, fazer and, with fx train there, MOTHER, kept with each tape as its value tape_train (level 7). A tap on a wagon shows that effect's own screen with the wagon's values; the 1st knob's click or the mixer key comes back to the train. Shift and the Nth knob's click on the mixer opens track N's train on this pack's own page (with the mixer key held, track N + 4's: the 8 tracks page). Needs the base; with 8 tracks there, 8 tracks 11 or later runs the trains (tracks 5 to 8 too); with our base 31 its folder's files follow the tapes.",
+  "about": "The effect train on the tape tracks: up to four effects on each of tracks 1 to 4, and 5 to 8 with the pack 8 tracks: the firmware's delay, grid, punch, phone, fazer and, with fx train there, MOTHER, kept with each tape as its value tape_train (level 7). A tap on a wagon shows that effect's own screen with the wagon's values; the 1st knob's click or the mixer key comes back to the train. Shift and the Nth knob's click on the mixer opens track N's train on this pack's own page (with the mixer key held, track N + 4's: the 8 tracks page). Needs the base; with 8 tracks there, 8 tracks 11 or later runs the trains (tracks 5 to 8 too); with our base 31 its folder's files follow the tapes. Tape train 12: its effects' instances are level-6 working memory (34,048 bytes from the unit's heap, not the packs' room); without it no train runs and the log says so.",
   "name": "tape train",
-  "version": 11,
+  "version": 12,
   "interface": 1,
   "build": "build_r7_tape_train",
   "sources": [
@@ -65,6 +65,12 @@
         "name": "tape-train",
         "folder": 0,
         "changed": null
+      },
+      {
+        "kind": "memory",
+        "name": "tape-train",
+        "bytes": 34048,
+        "align": 4
       }
     ]
   },
