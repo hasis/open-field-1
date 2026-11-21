@@ -662,6 +662,12 @@ static int* page_of(void* self) { return (int*)((u8*)self + 0x28); }
 static u32 gui_slot(int host) { return RD32(HOST[host].slot_word) & 7u; }
 static u32 patch_record(int host, u32 slot) { return HOST[host].patch_table + 52u * slot; }
 static int knob_at(int host, u32 slot, int pos) { return (int)((order_word[host][slot] >> (8 * pos)) & 3u); }
+// The wagon drawn above a knob: every knob acts on the wagon at its position, so a moved wagon is turned, clicked and
+// pressed by the knob under it, not by the one it was first given to (issue #13: after a move, the 3rd knob turned
+// the 4th wagon). A release goes to the wagon its press went to.
+static int under(int host, int pos) { return knob_at(host, gui_slot(host), pos & 3); }
+static int down_wagon[HOSTS][WAGONS];                                       // the wagon under each physical knob when it went down
+static int pressed_under(int host, int pos) { const int w = under(host, pos); down_wagon[host & 1][pos & 3] = w; return w; }
 static u32 word_of(int value) { return (u32)value << 16; }
 static int int_of(u32 word) { return (int)word >> 16; }
 
@@ -1902,8 +1908,8 @@ extern "C" int op1f_fx_key_down(void* self, const int* event) {
         return page_after(host, key, ((KeyEventFn)HOST[host].key_down)(self, event));
     }
     if (ls.open[host]) return page_after(host, key, list_key_down(self, host, event, 0));         // H5: the list over the train takes every key
-    if (key >= KEY_PRESS0 && key < KEY_PRESS0 + WAGONS) { knob_press(host, key - KEY_PRESS0, 0); return page_after(host, key, 1); }
-    if (key >= KEY_CLICK0 && key < KEY_CLICK0 + WAGONS) return page_after(host, key, knob_click(self, host, key - KEY_CLICK0, 0));
+    if (key >= KEY_PRESS0 && key < KEY_PRESS0 + WAGONS) { knob_press(host, pressed_under(host, key - KEY_PRESS0), 0); return page_after(host, key, 1); }
+    if (key >= KEY_CLICK0 && key < KEY_CLICK0 + WAGONS) return page_after(host, key, knob_click(self, host, under(host, key - KEY_CLICK0), 0));
     if (key == KEY_T3) {
         // R6b (M5): the first wagon's page only from the train on the screen; else the train shown, nothing to the firmware
         if (&op1f_train_seen == 0 || op1f_train_seen(host) == TRAIN_SEEN_TRAIN) open_wagon_page(self, host, mirror[host][gui_slot(host)]);
@@ -1924,8 +1930,8 @@ extern "C" int op1f_fx_key_shift(void* self, const int* event) {
     }
     if (!st.train_open[host]) return page_after(host, key, ((KeyEventFn)HOST[host].key_shift)(self, event));
     if (ls.open[host]) return page_after(host, key, list_key_down(self, host, event, 1));         // H5
-    if (key >= KEY_PRESS0 && key < KEY_PRESS0 + WAGONS) { knob_press(host, key - KEY_PRESS0, 1); return page_after(host, key, 1); }
-    if (key >= KEY_CLICK0 && key < KEY_CLICK0 + WAGONS) return page_after(host, key, knob_click(self, host, key - KEY_CLICK0, 1));
+    if (key >= KEY_PRESS0 && key < KEY_PRESS0 + WAGONS) { knob_press(host, pressed_under(host, key - KEY_PRESS0), 1); return page_after(host, key, 1); }
+    if (key >= KEY_CLICK0 && key < KEY_CLICK0 + WAGONS) return page_after(host, key, knob_click(self, host, under(host, key - KEY_CLICK0), 1));
     if (key == KEY_T3) { t3_press(host); return page_after(host, key, 1); }                          // H5: a tap opens the presets list at the release, a hold saves the chain as a preset (H3's bypass is gone)
     return page_after(host, key, ((KeyEventFn)HOST[host].key_shift)(self, event));
 }
@@ -1936,7 +1942,7 @@ extern "C" int op1f_fx_key_up(void* self, int key) {
     if (host == 0 && &op1f_lfotrain_key_up) op1f_lfotrain_key_up(key);       // I6: the LFO train sees its knobs released; stock's bookkeeping runs below as ever
     if (st.train_open[host] && key >= KEY_PRESS0 && key < KEY_PRESS0 + WAGONS) {
         if (ls.open[host]) list_release(host, key - KEY_PRESS0);              // H5
-        else knob_release(host, key - KEY_PRESS0);
+        else knob_release(host, down_wagon[host & 1][(key - KEY_PRESS0) & 3]);   // the wagon it went down on, moved or not
     }
     if (key == KEY_T3 && ls.t3_pressed[host]) t3_release(host);             // H5: the tap of shift + T3 (the hold has acted already)
     return page_after(host, key, ((KeyUpFn)HOST[host].key_up)(self, key));        // stock's release bookkeeping either way
@@ -2262,11 +2268,20 @@ extern "C" int op1f_fx_encoder(void* self, int index, int delta) {
     }
     if (delta == 0) return page_after(host, PAGE_TURN, 1);
     if (ls.open[host]) { list_turn(host, index & 3, delta); return page_after(host, PAGE_TURN, 1); }      // H5: the list's scroll, caret and letter
-    int knob = index & 3;
+    int knob = under(host, index);                                          // the wagon above the knob turned (#13)
+    // a move: the same physical knob carries its wagon while it keeps turning (600 ms), else the next detent would take
+    // the wagon that just slid under it and swap it straight back; a plain turn of that knob inside the window (shift
+    // let go early) is swallowed, so it does not pick on the wagon that slid under it
+    static int carry[HOSTS], carry_pos[HOSTS], carry_ms[HOSTS];             // wagon + 1 (0 none), the knob, when
+    const int carrying = carry[host] && carry_pos[host] == (index & 3) && (int)st.ms - carry_ms[host] < 600;
+    if (index >= 4 && index < 4 + WAGONS) {
+        if (carrying) knob = carry[host] - 1;
+        carry[host] = knob + 1; carry_pos[host] = index & 3; carry_ms[host] = (int)st.ms;
+    } else if (carrying) return page_after(host, PAGE_TURN, 1);
     if (st.pressed[host][knob]) st.acted[host][knob] = 1;                   // a turn while pressed: no hold (stock sends no click either)
     st.last_turn_ms[host][knob] = (int)st.ms;                               // H3b: a press in the next 120 ms arms no hold (H4b)
-    if (index >= 0 && index < WAGONS) pick(host, index, delta);
-    else if (index >= 4 && index < 4 + WAGONS) move_wagon(host, index - 4, delta);
+    if (index >= 0 && index < WAGONS) pick(host, knob, delta);
+    else if (index >= 4 && index < 4 + WAGONS) move_wagon(host, knob, delta);
     st.turn_knob[host] = knob;                                              // the page's card (H2)
     st.turn_frame[host] = (int)st.frames;
     st.turn_move[host] = index >= 4;                                        // the page's hop (H3)
