@@ -1,7 +1,7 @@
 {
-  "about": "The effect train on the tape tracks: up to four effects on each of tracks 1 to 4, other packs' wagons and the firmware's delay, grid, punch, phone and fazer, kept with each tape. A tap on a wagon with one of the firmware's effects shows that effect's own screen with the wagon's values; a tap on another pack's wagon shows that pack's page, and the 1st knob's click or the mixer key comes back to the train. Shift and the Nth knob's click on the mixer opens track N's train, on the effect train's own screen (base 19 or later; an older base shows a plain page). Needs the base (base.pack); with the pack 8 tracks there, 8 tracks 8 or later runs the trains.",
+  "about": "The effect train on the tape tracks: up to four effects on each of tracks 1 to 4, and 5 to 8 with the pack 8 tracks, other packs' wagons and the firmware's delay, grid, punch, phone and fazer, kept with each tape. A tap on a wagon with one of the firmware's effects shows that effect's own screen with the wagon's values; a tap on another pack's wagon shows that pack's page, and the 1st knob's click or the mixer key comes back to the train. Shift and the Nth knob's click on the mixer opens track N's train (with the mixer key held, track N + 4's: the 8 tracks page), on the effect train's own screen (base 19 or later; an older base shows a plain page). Needs the base (base.pack); with the pack 8 tracks there, 8 tracks 8 or later runs the trains, 8 tracks 9 or later those of tracks 5 to 8.",
   "name": "tape train",
-  "version": 7,
+  "version": 8,
   "interface": 1,
   "build": "build_m1_tape_train",
   "sources": [

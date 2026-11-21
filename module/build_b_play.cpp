@@ -340,9 +340,20 @@ extern "C" int op1f_read_block_ext(int speed, void* state, int rolling) {
 // The pack `tape train` (module/build_t_tape.cpp): each track's effect train, run on the stock tracks' buffers before
 // tracks 5-8 are added. Weak: without that pack nothing changes. Its own entry at this call is made only while 8 tracks is away.
 extern "C" void __attribute__((weak)) op1f_tapetrain_block() asm("op1f_tapetrain_block");
+// Tracks 5-8's trains (tape train 8): each track's share of the sums below (the gained, levelled pair this loop adds),
+// 64 left then 64 right words a track, handed over before the stock mixer; the pack adds what its trains change. Weak.
+extern "C" void __attribute__((weak)) op1f_tapetrain_ext_block(i32* out) asm("op1f_tapetrain_ext_block");
+static i32 ext_share[EXT_TRACKS][2 * BLOCK_SAMPLES];
+static u32 ext_share_used;                                             // bit t: track t's share holds an earlier block's samples
 extern "C" void op1f_mixer_ext(int speed, void* state) asm("op1f_mixer_ext");
 extern "C" void op1f_mixer_ext(int speed, void* state) {
     if (&op1f_tapetrain_block != 0) op1f_tapetrain_block();
+    const int shares = &op1f_tapetrain_ext_block != 0;
+    if (shares && ext_share_used) {                                    // a silent track's share is zeros
+        for (u32 t = 0; t < EXT_TRACKS; ++t)
+            if (ext_share_used & (1u << t)) for (u32 i = 0; i < 2 * BLOCK_SAMPLES; ++i) ext_share[t][i] = 0;
+        ext_share_used = 0;
+    }
     if (ext_count) {
         u32 track_of[EXT_TRACKS];                                      // the active tracks, in job order
         u32 count = 0;
@@ -396,8 +407,10 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
                         u32 magnitude_right = (u32)(out_right < 0 ? -out_right : out_right);
                         if (magnitude_right > magnitude) magnitude = magnitude_right;
                         if (magnitude > peak[t]) peak[t] = magnitude;
-                        sum_left = add_s(sum_left, mult_t(gain, out_left));
-                        sum_right = add_s(sum_right, mult_t(gain, out_right));
+                        i32 share_left = mult_t(gain, out_left), share_right = mult_t(gain, out_right);
+                        if (shares) { ext_share[t][i] = share_left; ext_share[t][BLOCK_SAMPLES + i] = share_right; }
+                        sum_left = add_s(sum_left, share_left);
+                        sum_right = add_s(sum_right, share_right);
                     }
                 }
                 for (u32 t = 0; t < EXT_TRACKS; ++t) {                  // the ramps move every sample, active or not
@@ -421,7 +434,9 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
             ++op1f_ext_play_blocks;
             op1f_ext_play_tracks += count;
             if (active) ++op1f_ext_play_active;
+            if (shares) for (u32 k = 0; k < count; ++k) ext_share_used |= 1u << track_of[k];
         }
     }
+    if (shares) op1f_tapetrain_ext_block(ext_share[0]);
     STOCK_MIXER(speed, state);
 }

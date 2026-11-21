@@ -1,5 +1,5 @@
-// Made for OS 1.7.3. The pack `tape train`: the effect train on the tape tracks. Each of tracks 1 to 4 carries up to
-// four wagons, each with one effect or none: other packs' wagons (module/op1f_wagon.h, the same tables fx train
+// Made for OS 1.7.3. The pack `tape train`: the effect train on the tape tracks. Each of tracks 1 to 4 (1 to 8 with the
+// pack 8 tracks) carries up to four wagons, each with one effect or none: other packs' wagons (module/op1f_wagon.h, the same tables fx train
 // offers) and the firmware's own effects that keep no state outside their object, the delay with a state region of
 // its own. The trains belong to the tape that is mounted and are kept in the pack's private folder, one file a tape.
 // This pack is the one place a tape train's wagons, costs and file live; the base only draws them.
@@ -12,7 +12,9 @@
 // two sums, and makes the firmware's call. The track's buffer is what the firmware goes on with (meters, the
 // per-track outputs), so they carry the effect too. The pack `8 tracks` has its own function at that call: with it
 // there, this entry is not made (a mark, "only when 8 tracks is away") and 8 tracks calls op1f_tapetrain_block at
-// the start of its own.
+// the start of its own. Tracks 5-8 have no buffer of the firmware's: 8 tracks (9 or later) hands each one's share of
+// the sums to op1f_tapetrain_ext_block just before the tape mixer, and their trains run there the same way. On the
+// mixer, with the mixer key held (8 tracks' page of tracks 5-8), shift and the Nth knob's click opens track N + 4's.
 //
 // What our code needs of the firmware there:
 //   0x8f01e3ec(0)   the output buffer of track 1 in this block; track t's left half 0x200 * t bytes further on, its
@@ -118,12 +120,12 @@ typedef u32 (*FloatDivFn)(u32 a, u32 b);                          // 0x040219e4:
 #define DELAY_TABLE ((volatile u32*)0x84ad0700u)
 #define FX_PARAM_NAMES 0x840af848u   // stock's names of an effect's four knob values, four pointers a type (module/build_i_lfopage.cpp reads them so)
 
-enum { TRACKS = 4, WAGONS = OP1F_CHAIN_WAGONS, PARAMS = 8, BLOCK = 64, TRACK_WORDS = 128, OBJECT_BYTES = 512, NONE = -1, NO_PICK = -2 };
-enum { TYPES = 11, TYPE_DELAY = 0, REGION_BYTES = 512 * 1024 };
+enum { TRACKS = 8, STOCK_TRACKS = 4, WAGONS = OP1F_CHAIN_WAGONS, PARAMS = 8, BLOCK = 64, TRACK_WORDS = 128, OBJECT_BYTES = 512, NONE = -1, NO_PICK = -2 };
+enum { TYPES = 11, TYPE_DELAY = 0, REGION_BYTES = 512 * 1024, REGION_CAP = 16 };   // ponytail: at most 16 regions (8 MiB of heap 0, as many as four tracks could ever take); a pick past it is refused, a region left by a wagon that no longer needs one moves on
 enum { CEILING_CYCLES = 200000 };   // ponytail: one ceiling for the trains of all tracks together, apart from fx train's 200,000 for the instrument. 150,000 until 2026-11-21: the unit read aud 47.7 % (peak 60.8 %) with a train declared at 107,400 that measured 77,294, and the declared costs left no room for phone or mother
 enum { REST_MS = 150, HOLD_MS = 400, CLEAN_MS = 120, SAVE_MS = 500, FLASH_MS = 1000, PERIOD_FRAMES = 256 };
 enum { FRAME_LEVEL_3 = 36, INPUT_LEVEL_2 = 36, KEY_MIXER = 5, KEY_CLICK_1 = 54, KEY_CLICK_4 = 57, KEY_PRESS_1 = 61, KEY_PRESS_4 = 64, MODE_MIXER = 3, PAGE_SCREEN = 77 };
-enum { FILE_ROOM = 2048, LINE_ROOM = 200 };
+enum { FILE_ROOM = 4096, LINE_ROOM = 200 };
 enum { KEY_T1 = 6, KEY_T4 = 9, LAST_SCREEN = 85, LEVEL_WORDS = TT_LEVEL_WORDS };
 
 static const char LOG_FILE[] = "op1f/tapetrain.cpp";       // the log shows "tapetrain"
@@ -132,6 +134,10 @@ extern "C" const Op1fCard op1f_card_tape_train OP1F_NAMED("op1f_card_tape_train"
 // The base's (module/build_m3_cards.cpp, base 19): this card's page opened with the effect train's own document. Weak:
 // under an older base this pack shows its own page.
 extern "C" int __attribute__((weak)) op1f_train_page_open(const Op1fCard* card) OP1F_NAMED("op1f_train_page_open");
+// The pack 8 tracks' (module/build_b_mix.cpp): not 0 while the mixer key is held, the mixer page of tracks 5-8. Weak:
+// its address says whether 8 tracks is there, and so whether tracks 5-8 exist (their trains are kept in the file either way).
+extern "C" volatile unsigned char __attribute__((weak)) op1f_mixer_page asm("op1f_mixer_page");
+static int tracks_here() { return &op1f_mixer_page != 0 ? TRACKS : STOCK_TRACKS; }
 
 // ---------------------------------------------------------------- the effects
 
@@ -192,6 +198,7 @@ struct Live {
     u32 which;
     u32 buf[2][OBJECT_BYTES / 4];
     u8* region;                            // REGION_BYTES of heap 0, asked for at the first wagon that needs one
+    u32 left;                              // the frame its last instance was unpublished in: its region stays put that frame (the audio thread may still be in it)
     volatile u32 levels[LEVEL_WORDS];      // a firmware effect's levels for its screen, as its own code leaves them (the audio thread writes, the plate reads)
 };
 
@@ -247,65 +254,81 @@ static void plug_init(void* obj, int) {
 }
 static const struct { void* none[2]; ProcessFn process; InitFn init; } PLUG_TABLE = { { 0, 0 }, plug_process, plug_init };
 
-// Every track's train on its buffer, and what the trains changed into the tape's sums. Offered to 8 tracks, which
-// calls it at the start of its own function at the mixer's call.
+// One track's train on its buffer (64 left words, then 64 right) in place, and what it changed into the tape's sums.
+static void run_train(int t, i32* L, u32 mask) {
+    if (((mask >> (t * WAGONS)) & 0xfu) == 0) return;
+    i32* R = L + BLOCK;
+    static i32 dry[TRACK_WORDS];                                  // one audio thread: kept off its stack
+    for (int i = 0; i < TRACK_WORDS; ++i) dry[i] = L[i];
+    u32 t0 = cycles();
+    int ran = 0;
+    u32 order = order_word[t];
+    for (int p = 0; p < WAGONS; ++p) {
+        int k = (int)((order >> (8 * p)) & 3u);
+        Live* l = &live[t][k];
+        void* obj = l->obj;
+        if (obj == 0 || !wagons[t][k].coupled) continue;
+        ProcessFn process = (ProcessFn)(*(u32**)obj)[2];
+        int stock = *(void**)obj != (const void*)&PLUG_TABLE;      // one of the firmware's: it leaves its levels where the instrument's effect does
+        u32 kept[LEVEL_WORDS];
+        if (stock) tt_levels_in(FX_LEVELS, l->levels, kept);
+        if (l->delay) {
+            u32 saved = DELAY_TABLE[0];
+            DELAY_TABLE[0] = (u32)l->region;
+            process(obj, L, R, (void*)wagons[t][k].params);
+            DELAY_TABLE[0] = saved;
+        } else if (l->type == TYPE_MOTHER) {                      // its region through fx train's word, as fx train does
+            u32 saved = op1f_mother_base;
+            op1f_mother_base = (u32)l->region;
+            process(obj, L, R, (void*)wagons[t][k].params);
+            op1f_mother_base = saved;
+        } else {
+            process(obj, L, R, (void*)wagons[t][k].params);
+        }
+        if (stock) tt_levels_out(FX_LEVELS, l->levels, kept);
+        ran = 1;
+    }
+    if (!ran) return;
+    for (int i = 0; i < BLOCK; ++i) {
+        SUM_LEFT[i] = sat_add(SUM_LEFT[i], sat_sub(L[i], dry[i]));
+        SUM_RIGHT[i] = sat_add(SUM_RIGHT[i], sat_sub(R[i], dry[BLOCK + i]));
+    }
+    u32 dt = cycles() - t0;
+    if (dt > cycles_max[t]) cycles_max[t] = dt;
+}
+
+static void note_peak(const i32* x) {                            // the shown track's level, for the train's motion
+    u32 most = peak;
+    for (int i = 0; i < TRACK_WORDS; ++i) { u32 a = (u32)(x[i] < 0 ? -x[i] : x[i]); if (a > most) most = a; }
+    peak = most;
+}
+
+// Tracks 1-4's trains on the firmware's per-track buffers. Offered to 8 tracks, which calls it at the start of its own
+// function at the mixer's call.
 extern "C" void op1f_tapetrain_block() asm("op1f_tapetrain_block");
 extern "C" void op1f_tapetrain_block() {
     ++blocks;
     u32 mask = any_live;
     int shown = page_track;
-    if (mask == 0 && shown < 0) return;
+    if ((mask & 0xffffu) == 0 && (shown < 0 || shown >= STOCK_TRACKS)) return;
     i32* out = STOCK_TRACK_OUTPUT(0);
     if (out == 0) return;
-    if (shown >= 0 && shown < TRACKS) {                              // the shown track's level, for the train's motion
-        const i32* x = out + shown * TRACK_WORDS;
-        u32 most = peak;
-        for (int i = 0; i < TRACK_WORDS; ++i) { u32 a = (u32)(x[i] < 0 ? -x[i] : x[i]); if (a > most) most = a; }
-        peak = most;
-    }
+    if (shown >= 0 && shown < STOCK_TRACKS) note_peak(out + shown * TRACK_WORDS);
+    if ((mask & 0xffffu) == 0) return;
+    for (int t = 0; t < STOCK_TRACKS; ++t) run_train(t, out + t * TRACK_WORDS, mask);
+    ++blocks_run;
+}
+
+// Tracks 5-8's trains, offered to 8 tracks (9 or later), which has no per-track buffer of the firmware for them: it
+// calls this before the tape mixer with each track's share of the sums it just made (op1f_mixer_ext in
+// module/build_b_play.cpp), 128 words a track (64 left, 64 right) for tracks 5 to 8, zeros for a silent one.
+extern "C" void op1f_tapetrain_ext_block(i32* out) asm("op1f_tapetrain_ext_block");
+extern "C" void op1f_tapetrain_ext_block(i32* out) {
+    u32 mask = any_live >> 16;                                     // tracks 5-8's bits, as bit 0 = track 5's 1st knob
+    int shown = page_track;
+    if (shown >= STOCK_TRACKS && shown < TRACKS) note_peak(out + (shown - STOCK_TRACKS) * TRACK_WORDS);
     if (mask == 0) return;
-    for (int t = 0; t < TRACKS; ++t) {
-        if (((mask >> (t * WAGONS)) & 0xfu) == 0) continue;
-        i32* L = out + t * TRACK_WORDS;
-        i32* R = L + BLOCK;
-        static i32 dry[TRACK_WORDS];                              // one audio thread: kept off its stack
-        for (int i = 0; i < TRACK_WORDS; ++i) dry[i] = L[i];
-        u32 t0 = cycles();
-        int ran = 0;
-        u32 order = order_word[t];
-        for (int p = 0; p < WAGONS; ++p) {
-            int k = (int)((order >> (8 * p)) & 3u);
-            Live* l = &live[t][k];
-            void* obj = l->obj;
-            if (obj == 0 || !wagons[t][k].coupled) continue;
-            ProcessFn process = (ProcessFn)(*(u32**)obj)[2];
-            int stock = *(void**)obj != (const void*)&PLUG_TABLE;      // one of the firmware's: it leaves its levels where the instrument's effect does
-            u32 kept[LEVEL_WORDS];
-            if (stock) tt_levels_in(FX_LEVELS, l->levels, kept);
-            if (l->delay) {
-                u32 saved = DELAY_TABLE[0];
-                DELAY_TABLE[0] = (u32)l->region;
-                process(obj, L, R, (void*)wagons[t][k].params);
-                DELAY_TABLE[0] = saved;
-            } else if (l->type == TYPE_MOTHER) {                      // its region through fx train's word, as fx train does
-                u32 saved = op1f_mother_base;
-                op1f_mother_base = (u32)l->region;
-                process(obj, L, R, (void*)wagons[t][k].params);
-                op1f_mother_base = saved;
-            } else {
-                process(obj, L, R, (void*)wagons[t][k].params);
-            }
-            if (stock) tt_levels_out(FX_LEVELS, l->levels, kept);
-            ran = 1;
-        }
-        if (!ran) continue;
-        for (int i = 0; i < BLOCK; ++i) {
-            SUM_LEFT[i] = sat_add(SUM_LEFT[i], sat_sub(L[i], dry[i]));
-            SUM_RIGHT[i] = sat_add(SUM_RIGHT[i], sat_sub(R[i], dry[BLOCK + i]));
-        }
-        u32 dt = cycles() - t0;
-        if (dt > cycles_max[t]) cycles_max[t] = dt;
-    }
+    for (int t = STOCK_TRACKS; t < TRACKS; ++t) run_train(t, out + (t - STOCK_TRACKS) * TRACK_WORDS, any_live);
     ++blocks_run;
 }
 
@@ -381,7 +404,7 @@ static u32 held(int type, int i, u32 value) {
 
 static u32 total_cost(int except_t, int except_k, int with_type) {
     u32 sum = 0;
-    for (int t = 0; t < TRACKS; ++t)
+    for (int t = 0, n = tracks_here(); t < n; ++t)
         for (int k = 0; k < WAGONS; ++k) {
             int mine = t == except_t && k == except_k;                // the slot asked about counts coupled, with that type
             int type = mine ? with_type : wagons[t][k].type;
@@ -509,7 +532,7 @@ extern "C" int tt_input(const Op1fInput* e) {
     }
     if (!e->mine) {                                                               // on the mixer: shift and the Nth knob's click
         if (e->mode != (u32)MODE_MIXER || e->what != (u32)OP1F_DOWN_SHIFT || click < 0) return 0;
-        page_track = click;
+        page_track = click + (&op1f_mixer_page != 0 && op1f_mixer_page ? STOCK_TRACKS : 0);   // the mixer key held: 8 tracks' page of tracks 5-8
         for (int k = 0; k < WAGONS; ++k) { pending[k] = NO_PICK; pressed[k] = 0; swallow[k] = 0; }
         turn_knob = -1;
         ++keys;
@@ -596,6 +619,7 @@ static struct {
     int away_seen;
     u32 blocks_seen, run_seen;
     int countdown;
+    u32 frames;
     char text[FILE_ROOM];
     char line[LINE_ROOM];
     QuietGate quiet;
@@ -626,6 +650,31 @@ static void set_type(int t, int k, int type) {
     defaults(t, k, type);
 }
 
+// A region for a slot: one that a wagon no longer needing it left (its instance does not touch it), else a new one
+// while there are fewer than REGION_CAP. 0 when neither.
+static u8* region_for(int t, int k) {
+    for (int tt = 0; tt < TRACKS; ++tt)
+        for (int kk = 0; kk < WAGONS; ++kk) {
+            Live* o = &live[tt][kk];
+            if (o->region == 0 || (tt == t && kk == k) || o->left == st.frames || needs_region(o->type) || needs_region(wagons[tt][kk].type)) continue;
+            u8* r = o->region;
+            o->region = 0;
+            return r;
+        }
+    if (st.regions >= (u32)REGION_CAP) return 0;
+    u8* r = (u8*)STOCK_HEAP_MALLOC(0, REGION_BYTES + 32);
+    if (r == 0) return 0;
+    ++st.regions;
+    return (u8*)(((u32)r + 31u) & ~31u);
+}
+static int region_free() {                                       // a pick of a region's wagon has a region to go to
+    if (st.regions < (u32)REGION_CAP) return 1;
+    for (int tt = 0; tt < TRACKS; ++tt)
+        for (int kk = 0; kk < WAGONS; ++kk)
+            if (live[tt][kk].region && live[tt][kk].left != st.frames && !needs_region(live[tt][kk].type) && !needs_region(wagons[tt][kk].type)) return 1;
+    return 0;
+}
+
 // An instance of the wagon's type in the spare buffer, published; a slot that still runs one is unpublished this
 // frame and built at the next, when the audio thread has left the old one (a frame is 17 ms, a block 1.45 ms).
 static void sync_live(int t, int k) {
@@ -634,15 +683,13 @@ static void sync_live(int t, int k) {
     if (!known(type)) type = NONE;
     if (l->type == type && (type == NONE || l->obj)) return;
     u32 bit = 1u << (t * WAGONS + k);
-    if (l->obj) { any_live &= ~bit; l->obj = 0; l->type = NONE; return; }
+    if (l->obj) { any_live &= ~bit; l->obj = 0; l->type = NONE; l->left = st.frames; return; }
     l->type = NONE;
     if (type == NONE) return;
     if (needs_region(type)) {
         if (l->region == 0) {
-            l->region = (u8*)STOCK_HEAP_MALLOC(0, REGION_BYTES + 32);
+            l->region = region_for(t, k);
             if (l->region == 0) { ++st.region_refusals; wagons[t][k].type = NONE; return; }
-            l->region = (u8*)(((u32)l->region + 31u) & ~31u);
-            ++st.regions;
         }
         u32* r = (u32*)l->region;
         for (u32 i = 0, n = (region_bytes(type) + 3u) >> 2; i < n; ++i) r[i] = 0;
@@ -814,6 +861,7 @@ static void dress(void* d, int t) {
 extern "C" void tt_frame(const Op1fFrame* now) OP1F_NAMED("tt_frame");
 extern "C" void tt_frame(const Op1fFrame* now) {
     if (now->bytes < (u32)FRAME_LEVEL_3) return;
+    ++st.frames;
     if (!st.asked) {
         st.asked = 1;
         st.values_seen = -1;
@@ -876,6 +924,7 @@ extern "C" void tt_frame(const Op1fFrame* now) {
                 const char* result = "unchanged";
                 if (type != was) {
                     if (type >= 0 && total_cost(t, k, type) > (u32)CEILING_CYCLES) { refuse(k, type, ms); result = "refused (room)"; }
+                    else if (type >= 0 && needs_region(type) && live[t][k].region == 0 && !region_free()) { refuse(k, type, ms); result = "refused (memory)"; }
                     else { set_type(t, k, type); ++changes; ++st.picks; result = "carried"; }
                 }
                 op1f_log(3, LOG_FILE, 8, "tape train pick: track %d, %s knob: %s -> %s: %s (%u turns of that knob so far)",
@@ -903,7 +952,7 @@ extern "C" void tt_frame(const Op1fFrame* now) {
             }
         }
     }
-    for (int tt = 0; tt < TRACKS; ++tt) for (int k = 0; k < WAGONS; ++k) sync_live(tt, k);
+    for (int tt = 0, n = tracks_here(); tt < n; ++tt) for (int k = 0; k < WAGONS; ++k) sync_live(tt, k);   // tracks 5-8 only with 8 tracks there
     if (changes != st.changes_seen) { st.changes_seen = changes; st.changed_ms = ms; }
     if (st.tape >= 0 && st.saved_changes != st.changes_seen && !now->disk && (ms - st.changed_ms >= (u32)SAVE_MS || now->popup)) save(st.tape);
     void* d = document;
@@ -930,8 +979,8 @@ extern "C" void tt_frame(const Op1fFrame* now) {
     u32 nb = b - st.blocks_seen, nr = r - st.run_seen;
     st.blocks_seen = b; st.run_seen = r;
     if (!why) return;
-    op1f_log(3, LOG_FILE, 4, "tape train: tape %d, %u blocks (%u with a train) this period; longest train a block by track %u %u %u %u cycles; room used %u of %u",
-             st.tape + 1, nb, nr, m[0], m[1], m[2], m[3], total_cost(-1, -1, NONE), (u32)CEILING_CYCLES);
+    op1f_log(3, LOG_FILE, 4, "tape train: tape %d, %u blocks (%u with a train) this period; longest train a block by track %u %u %u %u %u %u %u %u cycles; room used %u of %u",
+             st.tape + 1, nb, nr, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], total_cost(-1, -1, NONE), (u32)CEILING_CYCLES);
     op1f_log(3, LOG_FILE, 5, "tape train: %u built, %u picks, %u refused, %u holds, %u taps, %u moves, %u random, %u reset; %u regions (%u refused); %u saves (%u failed), %u loads; %u views, %u keys, %u turns (by knob %u %u %u %u), %u passed over (room), %u back",
              st.built, st.picks, refusals, holds, taps, moves, st.randoms, st.resets, st.regions, st.region_refusals, st.saves, st.save_failures, st.loads, st.views, keys, turns, turns_by[0], turns_by[1], turns_by[2], turns_by[3], skipped, backs);
 }

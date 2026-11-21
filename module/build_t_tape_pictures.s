@@ -9,7 +9,7 @@
 .global op1f_art_tape_train
 .type op1f_art_tape_train, STT_OBJECT
 op1f_art_tape_train:
-    .long 0x31545241, 1, 3982, 7
+    .long 0x31545241, 1, 3982, 8
     .ascii "tape train"
     .fill 6, 1, 0
 .global op1f_art_tape_train_path
