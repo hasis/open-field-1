@@ -383,6 +383,17 @@ ENGINE_ALIGN_LEAST = 4
 CARD_LEVELS = CARD_LEVELS + (10,)
 ASK_KINDS_OF_LEVEL[10] = dict(ASK_KINDS_OF_LEVEL[9])
 KINDS_COUNTED[10] = KINDS_COUNTED[9]
+# base 31 (module/build_r6e_card.h, "Files per tape"): a card of level 7 or later may ask for one kind more, the files of
+# one of its folders kept with the tapes (its table 36 bytes: the head, the folder's number, the function told). A base
+# that does not know the kind leaves the ask aside and uses the card.
+TAPES = 9
+for _level in (7, 8, 9, 10):
+    ASK_KINDS_OF_LEVEL[_level] = dict(ASK_KINDS_OF_LEVEL[_level], tapes=TAPES)
+KINDS_COUNTED.update({7: "seven", 8: "eight", 9: "nine", 10: "nine"})
+KIND_WORDS_6[TAPES] = "tapes"
+TABLE_BYTES_6[TAPES] = 36
+ASK_KEYS_6[TAPES] = ("kind", "name", "folder", "changed")
+ASK_ADDRESSES_6[TAPES] = (("shown", 24), ("changed", 32))
 STOCK_ENGINES = ("cluster", "digital", "drwave", "dr.wave", "fm", "phase", "pulse", "dna", "string", "dsynth", "voltage", "dimension", "amp",
                  "vocoder", "sampler", "fazer")                 # the names no engine of a pack's may take, as the base refuses them
 SOUND = struct.Struct("<24sII")                                  # a sound of an engine's list: its name, its text, its bytes
@@ -1284,7 +1295,7 @@ def asks_of_card_6(asks, level):
         raise ValueError("The card asks for memory %d times: the base takes %d such asks in all and leaves the next aside" % (len(memories), MEMORIES_MOST))
     if sum(ask[4]["bytes"] for ask in out if ask[0] == 4) > MEMORY_MOST:
         raise ValueError("The card's memory asks come to more than 16 MiB together: the base gives %d bytes in all and refuses the later" % MEMORY_MOST)
-    for what in (5, 6):
+    for what in (5, 6, TAPES):
         found = [number for number, ask in enumerate(out, 1) if ask[0] == what]
         if len(found) > 1:
             raise ValueError("Ask %d of the card is a second ask of %s: the base takes one such ask a card and leaves the later aside" % (found[1], KIND_WORDS_6[what]))
@@ -1295,8 +1306,8 @@ def ask_of_card_6(number, ask, level=7, earlier=()):
     """Since R4: one ask of a stage, memory, places or keeps, held as a base of level 6 or 7 holds it. Since R5: an
     effect, held as a base of level 8 holds it (`earlier`: the card's asks before it), and the keeps of a card of level
     8, which may name the master."""
-    what = ASK_KINDS_OF_LEVEL[9][ask["kind"]]
-    words = {3: "a stage", 4: "a memory", 5: "the places", 6: "the keeps", 7: "an effect", 8: "an engine"}[what]
+    what = ASK_KINDS_OF_LEVEL[10][ask["kind"]]
+    words = {3: "a stage", 4: "a memory", 5: "the places", 6: "the keeps", 7: "an effect", 8: "an engine", TAPES: "the tapes"}[what]
     name = ask.get("name")
     unknown = sorted(set(ask) - set(ASK_KEYS_6[what]))
     if unknown:
@@ -1347,6 +1358,13 @@ def ask_of_card_6(number, ask, level=7, earlier=()):
             if text in names[:place - 1]:
                 raise ValueError("%s: its name %d, %r, is there before" % (said, place, text))
         extra = {"names": list(names)}
+    elif what == TAPES:                                     # base 31
+        if not whole(ask.get("folder"), 0, FOLDERS_MOST - 1):
+            raise ValueError("%s: its folder is the number of one of the card's folders, from 0, not %r; the base leaves it aside" % (said, ask.get("folder")))
+        if not a_symbol(ask.get("changed")):
+            raise ValueError("%s: its changed is the symbol of a function of the pack, or null: %r" % (said, ask.get("changed")))
+        functions = {"changed": ask.get("changed")}
+        extra = {"folder": ask["folder"]}
     else:
         if not a_symbol(ask.get("changed")):
             raise ValueError("%s: its changed is the symbol of a function of the pack, or null: %r" % (said, ask.get("changed")))
@@ -1643,6 +1661,8 @@ def ask_words(what, name, flags, functions, extra=None):
         return "memory '%s', %d bytes on %d" % (name, extra["bytes"], extra["align"])
     if what == 5:
         return "places '%s', %d name(s): %s" % (name, len(extra["names"]), " ".join(n if n is not None else "?" for n in extra["names"]))
+    if what == TAPES:                                       # base 31
+        return "tapes '%s', the files of folder %d" % (name, extra["folder"]) + (", changed" if functions.get("changed") else "")
     if what == 6:
         said = "keeps '%s', %d key(s): %s" % (name, len(extra["keys"]), "; ".join(
             "%s in %s" % (key, " and ".join(KEEP_WORDS[bit] for bit in (1, 2, 4, 8) if bits & bit) or "no file") for key, bits in extra["keys"]))
@@ -1686,6 +1706,8 @@ def ask_table_words(ask, address_of=None):
         return [extra["bytes"], extra["align"]]
     if what == 5:
         return [len(extra["names"]), address(extra["names_symbol"])]
+    if what == TAPES:                                       # base 31
+        return [extra["folder"], address(functions["changed"])]
     if what == 8:                                           # since R6: an engine, its values as signed words, its list of sounds
         words = [extra["cycles"], extra["voice_bytes"], extra["voice_align"], address(functions["render"]), address(functions["reset"]), len(extra["params"])]
         for value_name, low, high, start in extra["params"]:
@@ -2003,7 +2025,8 @@ def ask_tables_6(data, level):
             continue
         head_bytes, name, flags, shown = KIND_HEAD.unpack_from(body, at)
         text = name.split(b"\0")[0].decode("latin-1")
-        words = struct.unpack_from("<4I", body, at + KIND_HEAD.size)
+        count = min(4, (size - KIND_HEAD.size) // 4)                                # base 31: a table of files per tape has two words behind its head
+        words = struct.unpack_from("<%dI" % count, body, at + KIND_HEAD.size) + (0,) * (4 - count)
         functions, extra, wrong = {"shown": shown}, {}, None
         if kind == 3:
             extra = {"point": words[0], "cycles": words[1], "memory": words[2]}
@@ -2020,6 +2043,9 @@ def ask_tables_6(data, level):
                         extra["names"][-1] = None
             else:
                 wrong = "its list of names does not lie in its pack on a word"
+        elif kind == TAPES:                                  # base 31
+            extra = {"folder": words[0]}
+            functions["changed"] = words[1]
         else:
             functions["changed"] = words[0]
             keys = []
@@ -2043,6 +2069,8 @@ def ask_tables_6(data, level):
             wrong = "its cost is not between 1 and %d" % STAGE_CYCLES_MOST
         elif kind == 3 and not functions["process"]:
             wrong = "a stage with no process"
+        elif kind == TAPES and extra["folder"] >= FOLDERS_MOST:
+            wrong = "its folder is not one a card may list"
         elif kind == 4 and not 1 <= extra["bytes"] <= MEMORY_MOST:
             wrong = "its bytes are not between 1 and %d" % MEMORY_MOST
         elif kind == 4 and (not 4 <= extra["align"] <= MEMORY_ALIGN_MOST or extra["align"] & (extra["align"] - 1)):
@@ -2066,7 +2094,7 @@ def ask_tables_6(data, level):
             continue
         if kind == 3 and ask[4]["memory"] and not (ask[4]["memory"] <= len(out) and out[ask[4]["memory"] - 1][0] == 4):
             out[number] = item[:4] + ("its memory names no memory ask of its card",)
-        elif kind in (5, 6) and any(other[0] == kind for other in out[:number]):
+        elif kind in (5, 6, TAPES) and any(other[0] == kind for other in out[:number]):
             out[number] = item[:4] + ("a second ask of %s, where the base takes one a card" % KIND_WORDS_6[kind],)
     return out
 
