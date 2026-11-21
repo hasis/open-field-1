@@ -35,7 +35,9 @@
     "sidechain",
     "lfo"
   ],
-  "exports": [],
+  "exports": [
+    "op1f_mother_base"
+  ],
   "pictures": [
     {
       "name": "fxtrain.svg",

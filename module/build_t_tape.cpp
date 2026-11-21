@@ -120,7 +120,7 @@ typedef u32 (*FloatDivFn)(u32 a, u32 b);                          // 0x040219e4:
 
 enum { TRACKS = 4, WAGONS = OP1F_CHAIN_WAGONS, PARAMS = 8, BLOCK = 64, TRACK_WORDS = 128, OBJECT_BYTES = 512, NONE = -1, NO_PICK = -2 };
 enum { TYPES = 11, TYPE_DELAY = 0, REGION_BYTES = 512 * 1024 };
-enum { CEILING_CYCLES = 150000 };   // ponytail: one ceiling for the trains of all tracks together, apart from fx train's 200,000 for the instrument; raise it after the `aud` and `fx stage a` lines of a unit say there is room
+enum { CEILING_CYCLES = 200000 };   // ponytail: one ceiling for the trains of all tracks together, apart from fx train's 200,000 for the instrument. 150,000 until 2026-11-21: the unit read aud 47.7 % (peak 60.8 %) with a train declared at 107,400 that measured 77,294, and the declared costs left no room for phone or mother
 enum { REST_MS = 150, HOLD_MS = 400, CLEAN_MS = 120, SAVE_MS = 500, FLASH_MS = 1000, PERIOD_FRAMES = 256 };
 enum { FRAME_LEVEL_3 = 36, INPUT_LEVEL_2 = 36, KEY_MIXER = 5, KEY_CLICK_1 = 54, KEY_CLICK_4 = 57, KEY_PRESS_1 = 61, KEY_PRESS_4 = 64, MODE_MIXER = 3, PAGE_SCREEN = 77 };
 enum { FILE_ROOM = 2048, LINE_ROOM = 200 };
@@ -137,13 +137,20 @@ extern "C" int __attribute__((weak)) op1f_train_page_open(const Op1fCard* card) 
 
 // The firmware's effects a tape wagon may carry: those whose state is all in their object, and the delay (a region).
 // Constructors, costs (cycles a block at most) and defaults as module/build_h_chain.cpp has them.
-static const u32 CTOR[TYPES] = { 0x8d5061fcu, 0x8d508984u, 0x8d50f8f0u, 0x8d511ac8u, 0, 0, 0, 0, 0, 0, 0x8d510616u };
-static const u32 COST[TYPES] = { 22400, 53000, 83100, 47400, 0, 0, 0, 0, 0, 0, 16800 };
+// MOTHER (5), the reverb, since tape train 7: its state is a region of its own, which TE's mother code finds through fx
+// train's word op1f_mother_base (fx train's stubs, build_h_regions.s, read it in place of stock's address): set around
+// each process call, as fx train does, and built with TE's region constructor. Offered only while fx train is there.
+static const u32 CTOR[TYPES] = { 0x8d5061fcu, 0x8d508984u, 0x8d50f8f0u, 0x8d511ac8u, 0, 0x11a071bau, 0, 0, 0, 0, 0x8d510616u };
+static const u32 COST[TYPES] = { 22400, 53000, 83100, 47400, 0, 44300, 0, 0, 0, 0, 16800 };
+enum { TYPE_MOTHER = 5, MOTHER_REGION = 0x42318 };
+static const u32 MOTHER_REGION_CTOR = 0x8d507338u;           // constructs a mother region as the boot constructs stock's (module/build_h_chain.cpp)
+typedef void (*RegionCtorFn)(void*);
+extern "C" volatile u32 __attribute__((weak)) op1f_mother_base asm("op1f_mother_base");   // fx train's
 static const short DEFAULTS[TYPES][PARAMS] = {
     { 8000, 8000, 8000, 8000, 0, 0, 0, 0 }, { 8000, 8000, 18000, 18000, 8000, 8000, 8000, 8000 }, { 6000, 15000, 20000, 28000, 8000, 8000, 8000, 8000 },
-    { 8000, 8000, 8000, 16000, 8000, 8000, 8000, 8000 }, { 0 }, { 0 }, { 0 }, { 0 }, { 0 }, { 0 }, { 7802, 20560, 9322, 21695, 0, 0, 0, 0 } };
-static const char* const STOCK_NAME[TYPES] = { "delay", "grid", "punch", "phone", 0, 0, 0, 0, 0, 0, "fazer" };
-static const signed char PICKS[] = { NONE, 1, 2, 0, 3, 10 };   // the knob's list in the browser's order, as fx train's, then the offered wagons
+    { 8000, 8000, 8000, 16000, 8000, 8000, 8000, 8000 }, { 0 }, { 17000, 0, 17000, 17000, 0, 0, 0, 0 }, { 0 }, { 0 }, { 0 }, { 0 }, { 7802, 20560, 9322, 21695, 0, 0, 0, 0 } };
+static const char* const STOCK_NAME[TYPES] = { "delay", "grid", "punch", "phone", 0, "mother", 0, 0, 0, 0, "fazer" };
+static const signed char PICKS[] = { NONE, 1, 2, 0, 3, 5, 10 };   // the knob's list in the browser's order, as fx train's, then the offered wagons
 enum { STOCK_PICKS = sizeof(PICKS) };
 
 // Other packs' wagons, each an optional name, in fx train's order (module/build_h_chain.cpp, OFFERED), so that a
@@ -163,11 +170,11 @@ static const Op1fWagon* wagon_of(int type) {
     const Op1fWagon* w = OFFERED[type - TYPES];
     return w && w->magic == OP1F_WAGON_MAGIC && (w->version == 1 || w->version == OP1F_WAGON_VERSION) && w->name && w->process && w->bytes <= REGION_BYTES ? w : 0;
 }
-static int known(int type) { return type >= 0 && type < ALL_TYPES && (type < TYPES ? CTOR[type] != 0 : wagon_of(type) != 0); }
+static int known(int type) { return type >= 0 && type < ALL_TYPES && (type < TYPES ? CTOR[type] != 0 && (type != TYPE_MOTHER || &op1f_mother_base != 0) : wagon_of(type) != 0); }
 static const char* name_of(int type) { return !known(type) ? "-" : type < TYPES ? STOCK_NAME[type] : wagon_of(type)->name; }
 static u32 cost_of(int type) { return !known(type) ? 0u : type < TYPES ? COST[type] : wagon_of(type)->cost; }
-static int needs_region(int type) { return type == TYPE_DELAY || wagon_of(type) != 0; }
-static u32 region_bytes(int type) { return type == TYPE_DELAY ? 176400u : wagon_of(type) ? wagon_of(type)->bytes : 0u; }
+static int needs_region(int type) { return type == TYPE_DELAY || type == TYPE_MOTHER || wagon_of(type) != 0; }
+static u32 region_bytes(int type) { return type == TYPE_DELAY ? 176400u : type == TYPE_MOTHER ? (u32)MOTHER_REGION : wagon_of(type) ? wagon_of(type)->bytes : 0u; }
 
 // For the base's train screen where fx train is away (where it runs, its own names answer the same, by the same numbers).
 extern "C" const char* op1f_tapetrain_wagon_name(int type) asm("op1f_tapetrain_wagon_name");
@@ -280,6 +287,11 @@ extern "C" void op1f_tapetrain_block() {
                 DELAY_TABLE[0] = (u32)l->region;
                 process(obj, L, R, (void*)wagons[t][k].params);
                 DELAY_TABLE[0] = saved;
+            } else if (l->type == TYPE_MOTHER) {                      // its region through fx train's word, as fx train does
+                u32 saved = op1f_mother_base;
+                op1f_mother_base = (u32)l->region;
+                process(obj, L, R, (void*)wagons[t][k].params);
+                op1f_mother_base = saved;
             } else {
                 process(obj, L, R, (void*)wagons[t][k].params);
             }
@@ -634,6 +646,7 @@ static void sync_live(int t, int k) {
         }
         u32* r = (u32*)l->region;
         for (u32 i = 0, n = (region_bytes(type) + 3u) >> 2; i < n; ++i) r[i] = 0;
+        if (type == TYPE_MOTHER) ((RegionCtorFn)MOTHER_REGION_CTOR)(l->region);
     }
     u32 which = l->which ^ 1u;
     u32* buf = l->buf[which];
