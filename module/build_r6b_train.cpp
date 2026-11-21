@@ -1,4 +1,14 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// fx train 19 (2026-11-22, a unit's test): the tape tracks' trains on this page. The pack `tape train` keeps its own
+// trains, keys and sound; while one of its tracks' trains is open (op1f_tapetrain_train_open, weak) this page is the
+// one shown, for a third host, HOST_TAPE (the mixer's mode), dressed from tape train's view of that track
+// (op1f_tapetrain_train_view, weak, the same Op1fChainView: its wagons carry only the firmware's effects, so no
+// pack's name or picture rides there). This pack has no input function, so the base hands the keys on to tape train
+// (its `mine` 0), which takes them while op1f_train_tape_ready answers 2: the train shown for the tape at the last
+// frame (1: the document made, 0: none, then tape train shows its own page as before). op1f_train_tape_now is the
+// page step for the tape from tape train's key handler, so the page follows a key at the next frame. A tape train
+// before 13 offers neither name and nothing changes.
+//
 // Base 29's mends (2026-11-21, after base 28's try on a unit), the effect train's page in fx train version 15: fx train 14's
 // unit (which stays as it was) with two changes.
 //
@@ -190,6 +200,14 @@ extern "C" void __attribute__((weak)) op1f_chain_racks(int host, Op1fChainRacks*
 // fx train 18: the picture a pack's effect on a wagon offers for itself (the chain unit; module/op1f_wagon_art.h), or 0.
 extern "C" const Op1fWagonArt* __attribute__((weak)) op1f_chain_rack_art(int host, int knob) OP1F_NAMED("op1f_chain_rack_art");
 extern "C" int __attribute__((weak)) op1f_chain_train_open(int host) OP1F_NAMED("op1f_chain_train_open");
+#ifndef OP1F_R2_LFO_COPY
+// fx train 19: tape train 13's track train on this page (above). Weak: an older tape train, or none, offers neither.
+extern "C" int __attribute__((weak)) op1f_tapetrain_train_open() OP1F_NAMED("op1f_tapetrain_train_open");
+extern "C" void __attribute__((weak)) op1f_tapetrain_train_view(Op1fChainView* out) OP1F_NAMED("op1f_tapetrain_train_view");
+static int tape_open() { return &op1f_tapetrain_train_open != 0 && &op1f_tapetrain_train_view != 0 && op1f_tapetrain_train_open() != 0; }
+#else
+static int tape_open() { return 0; }
+#endif
 extern "C" int __attribute__((weak)) op1f_chain_screen_wanted(int host) OP1F_NAMED("op1f_chain_screen_wanted");
 // R2: what the presets unit of the same pack has made: the list's document for its id, the save screen's for its,
 // 0 for anything else and while they are not made (build_r2_presets.cpp). Named by copy.
@@ -207,8 +225,9 @@ extern "C" int __attribute__((weak)) op1f_fx_train_page_ready() OP1F_NAMED("op1f
 
 static const char LOG_FILE[] = "../src/main/op1f_train.cpp";
 static const u32 MODE_GUI = 0x84d21088u;
+static int host_mode(int host) { return host == 2 ? 3 : host; }                    // fx train 19: the frame's mode a host's page is shown in (the tape's: the mixer)
 
-enum { TRAIN_SCREEN_ID = 77, HOSTS = 2, WAGONS = OP1F_CHAIN_WAGONS, TYPES = 11, LFO_KINDS = 6, CARGOS = TYPES + LFO_KINDS, NONE_INDEX = CARGOS, LABEL_DARK0 = 4, LABEL_RED = 8, LABEL_VARIANTS = 9 };   // a label's variants: the four knob colours, their four dark steps (a parked wagon, H3b), red
+enum { TRAIN_SCREEN_ID = 77, HOSTS = 2, HOST_TAPE = 2, MODE_MIXER = 3, WAGONS = OP1F_CHAIN_WAGONS, TYPES = 11, LFO_KINDS = 6, CARGOS = TYPES + LFO_KINDS, NONE_INDEX = CARGOS, LABEL_DARK0 = 4, LABEL_RED = 8, LABEL_VARIANTS = 9 };   // a label's variants: the four knob colours, their four dark steps (a parked wagon, H3b), red
 // The names and the card's words are CARGOS things: the eleven effects (the firmware's enumeration), then the six LFO kinds (stock's numbering). I6 put the kinds on wagons; since I7 they ride under the UFOs' glass.
 enum { COPIES = 4 };                                                                // H4: each character four times, one per wagon that may carry its effect
 enum { NODE_DISPLAY = 0x5c, MATRIX_WORDS = 9, Q = 1024, FULL_TURN = 360 * Q };
@@ -1024,7 +1043,7 @@ static void dress(int host, const Op1fChainView& v, int running) {
     Op1fChainRacks racks;                                                          // R5: the packs' effects on the wagons
     for (int k = 0; k < WAGONS; ++k) { racks.name[k] = 0; racks.away[k] = 0; }
     racks.refused = 0;
-    if (&op1f_chain_racks != 0) op1f_chain_racks(host, &racks);
+    if (&op1f_chain_racks != 0 && host < HOSTS) op1f_chain_racks(host, &racks);   // fx train 19: the tape's wagons carry no pack's effect
     for (int i = 0; i < NAME_LABELS; ++i) name_labels[i].want = 0;
     paint_host = host;
     art_count = 0;
@@ -1078,7 +1097,7 @@ static void dress(int host, const Op1fChainView& v, int running) {
         }
         // the character: the effect's, dim on the siding, the tumbleweed on an empty wagon (fx train 18: a pack's effect's
         // own picture in its place, painted at the next frame, with the old registry's sway and bob on the line)
-        const Op1fWagonArt* art = has && rack && &op1f_chain_rack_art != 0 ? op1f_chain_rack_art(host, k) : 0;
+        const Op1fWagonArt* art = has && rack && host < HOSTS && &op1f_chain_rack_art != 0 ? op1f_chain_rack_art(host, k) : 0;
         if (art) {
             ArtWagon* a = &art_wagons[art_count++];
             a->art = art; a->x_q = x; a->y_q = y; a->lean_q = 0; a->off = off;
@@ -1176,6 +1195,7 @@ extern "C" int op1f_fx_train_page_ready() { return screen_built; }
 // controllers' screen answers had (H5, H5b, I6, I8): the presets' save screen or list over the train, the LFO
 // presets' over the UFOs, the UFOs, the train.
 static void* page_wanted(int host) {
+    if (host == HOST_TAPE) return screen_built && tape_open() ? (void*)screen_object[1] : 0;   // fx train 19
     if (host == 0) {
         if (&op1f_presets_available != 0 && op1f_presets_available() && &op1f_chain_screen_wanted != 0) { int id = op1f_chain_screen_wanted(0); if (id) return PRESETS_DOCUMENT(id); }   // H5: the list over the train; H5b: the save screen over both
         if (&op1f_presets_available != 0 && op1f_presets_available() && &op1f_lfopresets_screen_wanted != 0) { int id = op1f_lfopresets_screen_wanted(); if (id) return PRESETS_DOCUMENT(id); }   // I8: the same two for the LFO presets, over the LFO page
@@ -1194,6 +1214,7 @@ static void* page_wanted(int host) {
 // R2: which of the two is open for the host: 2 the UFOs, 1 the train, 0 neither. A change to one of them is a page
 // opened by a key (T3, T4), which comes over another pack's page as it always did.
 static u32 page_view(int host) {
+    if (host == HOST_TAPE) return tape_open() ? 1u : 0u;                           // fx train 19
     if (host == 0 && &op1f_lfotrain_open != 0 && op1f_lfotrain_open()) return 2u;
     if ((host == 0 || host == 1) && &op1f_chain_train_open != 0 && op1f_chain_train_open(host)) return 1u;
     return 0u;
@@ -1282,7 +1303,7 @@ static void page_heal(const Op1fFrame* now, int host) {
         heal_stale_shown = 0;
     }
     u32 disk = now->bytes >= 36u ? now->disk : 0u;                                // the disk mode open: the computer's screen, no page of ours asked
-    int same_mode = host >= 0 && now->mode == (u32)host;                           // the base's mode word and the one the step works from agree
+    int same_mode = host >= 0 && now->mode == (u32)host_mode(host);                // the base's mode word and the one the step works from agree (fx train 19: the tape's, the mixer)
     if (want != 0 && want == asked && now->page == 0 && now->screen != (u32)TRAIN_SCREEN_ID && page_other == 0 && want != page_refused_doc &&
         disk == 0 && same_mode) {
         if (++heal_stale_missing >= (u32)HEAL_MISSING_FRAMES && heal_round < (u32)HEAL_MOST) {
@@ -1313,7 +1334,7 @@ enum { SEEN_AWAY = -1, SEEN_NONE = 0, SEEN_OURS = 1, SEEN_TRAIN = 2 };
 static volatile int seen_host = -1, seen_state = SEEN_AWAY;
 static void seen_frame(const Op1fFrame* now, int host) {
     int seen = SEEN_AWAY;
-    if (host >= 0 && now->mode == (u32)host) {
+    if (host >= 0 && now->mode == (u32)host_mode(host)) {
         if (now->page != &OWN_CARD) seen = SEEN_NONE;
         else seen = screen_built && page_asked == (void*)screen_object[1] && page_view(host) == 1u ? SEEN_TRAIN : SEEN_OURS;
     }
@@ -1333,6 +1354,13 @@ extern "C" void op1f_train_show_again(int host) {
     page_step(host);
 }
 
+// fx train 19: for tape train 13 (above): 2 the train shown for the tape at the last frame, 1 the document made, 0 none;
+// and the page step for the tape, from its key handler (the key thread). Writes no line.
+extern "C" int op1f_train_tape_ready() OP1F_NAMED("op1f_train_tape_ready");
+extern "C" int op1f_train_tape_ready() { return !screen_built ? 0 : seen_host == HOST_TAPE && seen_state == SEEN_TRAIN ? 2 : 1; }
+extern "C" void op1f_train_tape_now() OP1F_NAMED("op1f_train_tape_now");
+extern "C" void op1f_train_tape_now() { page_step(HOST_TAPE); }
+
 // R2: the page step after a key, from the chain's key handlers and the LFO presets' (the firmware's key thread).
 // Writes no line.
 extern "C" void op1f_train_page_now(int host) OP1F_NAMED("op1f_train_page_now");
@@ -1348,10 +1376,15 @@ extern "C" void PAGE_FRAME(const Op1fFrame* now) {
     page_other = now->page != 0 && now->page != &OWN_CARD ? 1u : 0u;
     int mode = (int)RD32(MODE_GUI);
     int host = mode == 0 || mode == 1 ? mode : -1;
+    static int tape_was;                                                           // fx train 19: a tape track's train was open at the last frame
+    const int tape = tape_open();
+    if (tape) host = HOST_TAPE;
+    else if (tape_was) page_step(HOST_TAPE);                                       // closed (the key thread's step may have done it): nothing wanted, the page closed
+    tape_was = tape;
 #ifndef OP1F_R2_LFO_COPY
     seen_frame(now, host);                                                         // R6b (M5): before the step, what this frame showed
 #endif
-    if (host >= 0 && now->mode != (u32)host) {                                     // R4c: another mode: the step waits for the instrument's
+    if (host >= 0 && now->mode != (u32)host_mode(host)) {                          // R4c: another mode: the step waits for the instrument's
         if (page_flags == 0) page_asked = 0;                                       // R4b: a base that refused the flag closed the page: asked again at the first frame back
         ++page_away;
     } else {
@@ -1402,7 +1435,7 @@ static void paint_art(void* canvas, const ArtWagon& w) {
 extern "C" void op1f_train_paint(const Op1fFrame* now) OP1F_NAMED("op1f_train_paint");
 extern "C" void op1f_train_paint(const Op1fFrame* now) {
     if (art_count == 0 || paint_host < 0 || now->bytes < 40u || now->canvas == 0 || now->popup || now->page != &OWN_CARD ||
-        now->mode != (u32)paint_host || !screen_built || page_asked != (void*)screen_object[1] || page_view(paint_host) != 1u) return;
+        now->mode != (u32)host_mode(paint_host) || !screen_built || page_asked != (void*)screen_object[1] || page_view(paint_host) != 1u) return;
     for (int i = 0; i < art_count; ++i) paint_art(now->canvas, art_wagons[i]);
 }
 #endif
@@ -1420,7 +1453,16 @@ extern "C" void op1f_train_frame() {
     Op1fChainView view;
     view.known = 0; view.open = 0; view.bypassed = 0; view.peak = 0; view.cost_percent = 0;   // what is read of it below when no unit fills it
     int have_view = 0;
-    if (host >= 0 && chain) {
+    if (tape_open()) {                                                             // fx train 19: a tape track's train, from tape train's view
+        host = HOST_TAPE;
+#ifndef OP1F_R2_LFO_COPY
+        op1f_tapetrain_train_view(&view);
+#endif
+        have_view = view.known;
+        if (view.peak > last_peak) last_peak = view.peak;
+        if (view.peak >= (u32)RUN_PEAK) run_hold = RUN_HOLD_FRAMES;
+        else if (run_hold > 0) --run_hold;
+    } else if (host >= 0 && chain) {
         op1f_chain_view(host, &view);
         have_view = view.known;
         if (view.peak > last_peak) last_peak = view.peak;

@@ -22,7 +22,7 @@ op1f_card_tape_train_level:
 .global op1f_card_tape_train
 .type op1f_card_tape_train, STT_OBJECT
 op1f_card_tape_train:
-    .long 0x44524143, 64, 7, 12
+    .long 0x44524143, 64, 7, 13
     .ascii "tape train"
     .fill 6, 1, 0
     .long tt_frame

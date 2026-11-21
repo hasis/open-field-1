@@ -60,5 +60,13 @@ int main() {
     file_text = "op1f tape train 1\norder 2 4 3 2 1\n2 1 fazer 1 1 2 3 4 5 6 7 8\n";  // tape train 10's file
     assert(load_file(0));
     assert(wagons[1][0].type == 10 && (wagons[1][0].params[3] >> 16) == 4 && order_word[1] == 0x00010203u && wagons[7][3].type == NONE);
+    // tape train 13: fx train 19's view of the open track (the wagons in their order, a pick shown at once), closed by the plate
+    for (int k = 0; k < WAGONS; ++k) pending[k] = NO_PICK;
+    pending[2] = 2; page_track = 5; fx_page = 1; turn_knob = -1; order_word[5] = 0x00010203u;   // reversed
+    Op1fChainView cv; op1f_tapetrain_train_view(&cv);
+    assert(op1f_tapetrain_train_open() && cv.open && cv.known && cv.slot == 5 && cv.mirror == -1 && cv.order[0] == 3 && cv.order[3] == 0);
+    assert(cv.type[0] == wagons[5][0].type && cv.type[2] == 2 && cv.coupled[0] == wagons[5][0].coupled && cv.turn_knob == -1);
+    plate_screen = 23; assert(!op1f_tapetrain_train_open()); plate_screen = 0;
+    fx_page = 0; op1f_tapetrain_train_view(&cv); assert(!cv.open && !op1f_tapetrain_train_open());
     puts("tape train value host test: ok");
 }

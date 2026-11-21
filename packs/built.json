@@ -10,8 +10,8 @@
    "sha256": "fcd9451c4658714751ed71a657a662d1a975ffcc68e9b306a8c12c4dff66972d"
   },
   "fx train.pack": {
-   "bytes": 508424,
-   "sha256": "e98c872b7ce31725fa496f3b0d604ff82a4ddc1ca1c41b41573c10bd2d577b37"
+   "bytes": 509560,
+   "sha256": "c61eeeb3ffd7f328c102c3bd17fd9ed72d0deb89da3b72efab76a1c210f35a32"
   },
   "lfo.pack": {
    "bytes": 430318,
@@ -74,8 +74,8 @@
    "sha256": "e0b949f11b525a880582617c00c6491e3703dd3d9ce1444fafb47fa4aee7ef54"
   },
   "tape train.pack": {
-   "bytes": 33590,
-   "sha256": "6d4414dee53791826867c56a035e21d93b257d144921538a3b0095ba1e461fc4"
+   "bytes": 36058,
+   "sha256": "935a063567a6d4242659c4f4cee347847f979f95a002e6dbef37c487787fa942"
   }
  }
 }

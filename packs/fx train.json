@@ -1,7 +1,7 @@
 {
-  "about": "Up to four effects on an instrument, shown as a train of four wagons; presets of whole trains as files; an instrument that keeps its train; the sound's own LFO on any wagon. Needs the base (base.pack) and nothing else; works together with the LFOs when that pack is there.",
+  "about": "Up to four effects on an instrument, shown as a train of four wagons; presets of whole trains as files; an instrument that keeps its train; the sound's own LFO on any wagon. Needs the base (base.pack) and nothing else; works together with the LFOs when that pack is there. Version 19: the tape tracks' trains (tape train 13) shown on this train page, the locomotive and the wagons as the synth's and the drum's.",
   "name": "fx train",
-  "version": 18,
+  "version": 19,
   "interface": 3,
   "build": "build_r6c_fx_train",
   "sources": [
@@ -32,7 +32,9 @@
     "lfo"
   ],
   "exports": [
-    "op1f_mother_base"
+    "op1f_mother_base",
+    "op1f_train_tape_ready",
+    "op1f_train_tape_now"
   ],
   "pictures": [
     {

@@ -5,6 +5,15 @@
 // build_r6e_card.h), so a copy of the tape carries them; tape train 10 kept them in files of its private folder, one a
 // tape, which are still read for a tape that has no value yet, and written only when the base refuses the value.
 //
+// Tape train 13 (2026-11-22, a unit's test: "the tape's train shows our old words page, not the train"): a track's train
+// is shown on fx train's own train page (fx train 19), the locomotive and the wagons as the synth's and the drum's,
+// wherever fx train is there and its page is made. This pack keeps the trains, the keys, the picks, the plate and the
+// sound as they were; it offers fx train its view of the open track (op1f_tapetrain_train_view, an Op1fChainView) and
+// whether a train is open (op1f_tapetrain_train_open), and asks fx train for its page step after a key
+// (op1f_train_tape_now, weak). fx train has no input function, so the base hands the keys to this pack with `mine` 0:
+// they are ours while fx train says its page shows the tape's train (op1f_train_tape_ready, weak, 2). Without fx train
+// 19 (an older one, or none) the train shows on this pack's own page, tapetrain.svg, as before.
+//
 // Tape train 11, for open-field 0.12 (base 30, or our base 31): a card of level 7 with one ask of values kept (the
 // tape) and, under base 31, one of files per tape (its folder, for the files above). Other packs' wagons
 // (op1f_wagon.h) and the base's train screen of our base 19 to 21 are gone with that base: the train is shown on this
@@ -82,6 +91,7 @@
 #include "build_r6e_card.h"
 #include "build_q_quiet.h"
 #include "build_t_tape_plate.h"
+#include "build_h_chain.h"
 
 typedef unsigned int u32;
 typedef unsigned short u16;
@@ -146,6 +156,9 @@ extern "C" const unsigned op1f_tapes_1 __attribute__((weak));
 // its address says whether 8 tracks is there, and so whether tracks 5-8 exist (their trains are kept in the file either way).
 extern "C" volatile unsigned char __attribute__((weak)) op1f_mixer_page asm("op1f_mixer_page");
 static int tracks_here() { return &op1f_mixer_page != 0 ? TRACKS : STOCK_TRACKS; }
+// tape train 13: fx train 19's train page (above). Weak: without it the train is this pack's own page.
+extern "C" int __attribute__((weak)) op1f_train_tape_ready() asm("op1f_train_tape_ready");   // 2 shown for the tape, 1 made, 0 none
+extern "C" void __attribute__((weak)) op1f_train_tape_now() asm("op1f_train_tape_now");      // fx train's page step for the tape, now
 
 // ---------------------------------------------------------------- the effects
 
@@ -209,6 +222,11 @@ static volatile i32 plate_knob = -1;       // the wagon whose effect's own scree
 static volatile u32 plate_screen;          // that screen's number, 0 for none: written before the page is closed, read by the screen's answer
 static volatile u32 plate_opens, plate_turns, plate_draws, plate_asks, plate_none;   // plates opened, knob turns on them, lists filled, the screen answered, taps that found no screen
 static volatile i32 own_page;              // the train is shown on this pack's own page (no train screen of the base)
+static volatile i32 fx_page;               // tape train 13: the train is asked on fx train's page (op1f_tapetrain_train_open)
+static volatile u32 fx_opens;              // since the start, for the log
+static int fx_ready() { return &op1f_train_tape_ready != 0 && &op1f_train_tape_now != 0 && op1f_train_tape_ready() >= 1; }
+static int fx_shown() { return fx_page && &op1f_train_tape_ready != 0 && op1f_train_tape_ready() == 2; }
+static void fx_close() { if (fx_page) { fx_page = 0; if (&op1f_train_tape_now != 0) op1f_train_tape_now(); } }
 static volatile i32 pending[WAGONS];       // a pick waiting for the knob's rest: the type, or NO_PICK
 static volatile u32 pending_ms[WAGONS];
 static volatile i32 turn_knob = -1, turn_move;
@@ -429,9 +447,11 @@ static int step_pick(int track, int knob, int type, int by) {   // the next know
     return pick_type(i);
 }
 
-static void show_train() {                                      // this pack's own page shows the train
+static void show_train() {                                      // the train: on fx train's page (13), else this pack's own
     values_knob = -1;
+    if (fx_ready()) { own_page = 0; fx_page = 1; ++fx_opens; op1f_train_tape_now(); return; }
     own_page = 1;
+    fx_page = 0;
     if (document) op1f_page_open(&op1f_card_tape_train, document);
 }
 
@@ -458,12 +478,13 @@ static void tap(int t, int k, int shifted) {
             plate_screen = number;
             asm volatile("" ::: "memory");                           // the plate before the page goes: the base asks for the screen when it closes the page
             ++plate_opens;
-            op1f_page_close(&op1f_card_tape_train);
+            if (fx_page) fx_close();                                  // 13: fx train's page closes (the base then asks for the screen)
+            else op1f_page_close(&op1f_card_tape_train);
             return;
         }
         ++plate_none;
     }
-    if (type >= 0 && document) { values_knob = k; op1f_page_open(&op1f_card_tape_train, document); }
+    if (type >= 0 && document) { fx_page = 0; values_knob = k; op1f_page_open(&op1f_card_tape_train, document); }   // this pack's values page over fx train's
 }
 
 extern "C" int tt_input(const Op1fInput* e) OP1F_NAMED("tt_input");
@@ -501,7 +522,8 @@ extern "C" int tt_input(const Op1fInput* e) {
         }
         return 0;
     }
-    if (!e->mine) {                                                               // on the mixer: shift and the Nth knob's click
+    const int ours = e->mine || (e->mode == (u32)MODE_MIXER && fx_shown());     // 13: fx train's page shows our train (it takes no keys)
+    if (!ours) {                                                                  // on the mixer: shift and the Nth knob's click
         if (e->mode != (u32)MODE_MIXER || e->what != (u32)OP1F_DOWN_SHIFT || click < 0) return 0;
         page_track = click + (&op1f_mixer_page != 0 && op1f_mixer_page ? STOCK_TRACKS : 0);   // the mixer key held: 8 tracks' page of tracks 5-8
         for (int k = 0; k < WAGONS; ++k) { pending[k] = NO_PICK; pressed[k] = 0; swallow[k] = 0; }
@@ -553,6 +575,7 @@ extern "C" int tt_input(const Op1fInput* e) {
     if (e->what == (u32)OP1F_DOWN && e->key == (u32)KEY_MIXER) {                  // the mixer key: from the values back to the train, from the train out
         ++keys;
         if (ed >= 0) show_train();
+        else if (fx_page) fx_close();
         else op1f_page_close(&op1f_card_tape_train);
         return 1;
     }
@@ -945,6 +968,40 @@ static void dress(void* d, int t) {
     op1f_text(d, "tt_hint", ed >= 0 ? "turn: value   click: train" : "turn pick  hold park  click edit", 440);   // 440 px hold some 32 letters
 }
 
+// tape train 13: for fx train 19's train page (above). Display thread (fx train's frame function).
+extern "C" int op1f_tapetrain_train_open() OP1F_NAMED("op1f_tapetrain_train_open");
+extern "C" int op1f_tapetrain_train_open() {
+    const int t = page_track;
+    return live != 0 && fx_page && t >= 0 && t < TRACKS && plate_screen == 0 && values_knob < 0 ? 1 : 0;
+}
+extern "C" void op1f_tapetrain_train_view(Op1fChainView* v) OP1F_NAMED("op1f_tapetrain_train_view");
+extern "C" void op1f_tapetrain_train_view(Op1fChainView* v) {
+    const int t = page_track;
+    const u32 ms = op1f_ms();
+    v->open = op1f_tapetrain_train_open();
+    v->known = v->open;
+    v->slot = t;
+    v->mirror = -1;                                                // no slot of the firmware's: no lamp
+    v->bypassed = 0;
+    v->full = ms < flash_until;
+    v->refused_knob = v->full ? refused_knob : -1;
+    v->refused_type = v->full ? refused_type : -1;
+    v->turn_knob = turn_knob;
+    const u32 age = ms - turn_ms;                                  // frames since the turn, ~17 ms each (no division)
+    v->turn_age = turn_knob < 0 ? 999 : age >= 16000u ? 999 : (int)((age * 61u) >> 10);
+    v->turn_move = turn_move;
+    v->peak = peak;
+    peak = 0;
+    if (!v->open) { v->cost_percent = 0; for (int k = 0; k < WAGONS; ++k) { v->order[k] = k; v->type[k] = NONE; v->coupled[k] = 0; } return; }
+    v->cost_percent = (int)percent(total_cost(-1, -1, NONE), CEILING_CYCLES);
+    for (int k = 0; k < WAGONS; ++k) {
+        v->order[k] = knob_at(t, k);
+        const int pick = pending[k];
+        v->type[k] = pick != NO_PICK ? pick : (int)wagons[t][k].type;   // a pick shows at once, as fx train's label
+        v->coupled[k] = wagons[t][k].coupled;
+    }
+}
+
 extern "C" void tt_frame(const Op1fFrame* now) OP1F_NAMED("tt_frame");
 extern "C" void tt_frame(const Op1fFrame* now) {
     if (now->bytes < (u32)FRAME_LEVEL_3) return;
@@ -1001,10 +1058,15 @@ extern "C" void tt_frame(const Op1fFrame* now) {
                  plate, w.params[0] >> 16, w.params[1] >> 16, w.params[2] >> 16, w.params[3] >> 16, plate_draws, plate_asks);
     }
     u32 was_shown = st.shown;
-    st.shown = now->page == &op1f_card_tape_train;
+    st.shown = now->page == &op1f_card_tape_train || (fx_page && now->mode == (u32)MODE_MIXER && fx_shown());   // 13: or fx train's page with our train
     if (st.shown != was_shown)
-        op1f_log(3, LOG_FILE, 7, "tape train page: %s, track %d, %s; mode %u",
-                 st.shown ? "open" : "closed", t + 1, values_knob >= 0 ? "values page" : "the train", now->mode);
+        op1f_log(3, LOG_FILE, 7, "tape train page: %s, track %d, %s; mode %u; on %s (%u asked of fx train so far)",
+                 st.shown ? "open" : "closed", t + 1, values_knob >= 0 ? "values page" : "the train", now->mode,
+                 fx_page ? "fx train's train page" : now->page == &op1f_card_tape_train ? "this pack's own page" : "no page", fx_opens);
+    if (fx_page && !st.shown) {                                     // 13: asked of fx train but not shown: given up after a second (another pack's page, the mode left)
+        static u32 waits;
+        if (++waits >= 60u || now->mode != (u32)MODE_MIXER) { waits = 0; fx_page = 0; op1f_log(2, LOG_FILE, 15, "tape train: fx train's page did not show track %d's train (mode %u, page %s): left", t + 1, now->mode, now->page ? "another's" : "none"); }
+    }
     if (st.shown && t >= 0 && t < TRACKS) {
         for (int k = 0; k < WAGONS; ++k) {
             int type = pending[k];                                 // a pick, once its knob rests
@@ -1046,7 +1108,7 @@ extern "C" void tt_frame(const Op1fFrame* now) {
     tape_keep(now);
     void* d = document;
     if (d && st.shown && (values_knob >= 0 || own_page) && t >= 0 && t < TRACKS) dress(d, t);
-    if (!st.shown) { values_knob = -1; if (now->page != 0 || now->mode != (u32)MODE_MIXER) page_track = -1; }
+    if (!st.shown && !fx_page) { values_knob = -1; if (now->page != 0 || now->mode != (u32)MODE_MIXER) page_track = -1; }
 
     int why = quiet_popup(&st.quiet, now->popup != 0);
     int period = --st.countdown <= 0;
