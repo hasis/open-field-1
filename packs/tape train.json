@@ -1,0 +1,80 @@
+{
+  "about": "The effect train on the tape tracks: up to four effects on each of tracks 1 to 4, and 5 to 8 with the pack 8 tracks: the firmware's delay, grid, punch, phone, fazer and, with fx train there, MOTHER, kept with each tape as its value tape_train (level 7). A tap on a wagon shows that effect's own screen with the wagon's values; the 1st knob's click or the mixer key comes back to the train. Shift and the Nth knob's click on the mixer opens track N's train on this pack's own page (with the mixer key held, track N + 4's: the 8 tracks page). Needs the base; with 8 tracks there, 8 tracks 11 or later runs the trains (tracks 5 to 8 too); with our base 31 its folder's files follow the tapes.",
+  "name": "tape train",
+  "version": 11,
+  "interface": 1,
+  "build": "build_r7_tape_train",
+  "sources": [
+    "module/build_t_tape.cpp",
+    "module/build_t_tape_plate.s",
+    "module/build_t_tape_card.s",
+    "module/build_t_tape_pictures.s",
+    "module/build_l3_tape_train_table.s"
+  ],
+  "works_with": [
+    {
+      "name": "8 tracks",
+      "interface": 2,
+      "needed": false
+    },
+    {
+      "name": "fx train",
+      "interface": 3,
+      "needed": false
+    }
+  ],
+  "serves": [
+    "8 tracks"
+  ],
+  "exports": [],
+  "pictures": [
+    {
+      "name": "tapetrain.svg",
+      "file": "pictures/tapetrain/tapetrain.svg.make"
+    }
+  ],
+  "card": {
+    "level": 7,
+    "frame": "tt_frame",
+    "pick": null,
+    "pictures": true,
+    "input": "tt_input",
+    "folders": [
+      {
+        "name": "tape train",
+        "place": "tapetrain",
+        "shown": false
+      }
+    ],
+    "asks": [
+      {
+        "kind": "keeps",
+        "name": "tape-train",
+        "changed": "tt_changed",
+        "keys": [
+          {
+            "name": "tape_train",
+            "files": [
+              "tape"
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "tapes",
+        "name": "tape-train",
+        "folder": 0,
+        "changed": null
+      }
+    ]
+  },
+  "marks": [
+    {
+      "site": "0x11a0829a",
+      "away": "8 tracks"
+    }
+  ],
+  "named": true,
+  "sum": true,
+  "path": null
+}

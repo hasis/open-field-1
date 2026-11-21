@@ -44,10 +44,16 @@
       "name": "sidechain",
       "interface": 2,
       "needed": false
+    },
+    {
+      "name": "tape train",
+      "interface": 1,
+      "needed": false
     }
   ],
   "serves": [
-    "sidechain"
+    "sidechain",
+    "tape train"
   ],
   "exports": [
     "op1f_ext_mute_get",

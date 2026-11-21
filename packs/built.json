@@ -2,8 +2,8 @@
  "about": "What a build of this tree gives: the size and the SHA-256 of each finished pack file (base.pack, the shared pack every other relies on, and the four features), of the loader (our piece inside the firmware file, as linked and as the file the installer's builder uses) and of the example packs. tools/build_all.py holds its results to these, and its option --update writes them anew after a change that is meant to change them.",
  "files": {
   "8 tracks.pack": {
-   "bytes": 106840,
-   "sha256": "3c3a8359c3c41f3153c6691be5ae9aadbf809f83119a23fb0974f873797c0443"
+   "bytes": 107460,
+   "sha256": "66573b55151ea0abefbe89e0a3f7fb7ed4a27f7e1f41a49ceb68baa70c8b6987"
   },
   "base.pack": {
    "bytes": 294573,
@@ -72,6 +72,10 @@
   "examples/yoyo.pack": {
    "bytes": 4381,
    "sha256": "e0b949f11b525a880582617c00c6491e3703dd3d9ce1444fafb47fa4aee7ef54"
+  },
+  "tape train.pack": {
+   "bytes": 32826,
+   "sha256": "a305eec98a883d24f5b528287ab0c2c5fd0b52eb875c23cc9d41e44c18e3245c"
   }
  }
 }

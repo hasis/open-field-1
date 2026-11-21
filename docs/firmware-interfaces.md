@@ -17,7 +17,7 @@ typedef int (*FileSizeFn)(const char* path);
 
 **The threads.** *The main thread* runs the start-up. *The display thread* draws a frame some sixty times a second; the shared part calls our frame functions from it. *The key thread* hands key presses and knob turns to the mode that is shown. *The audio thread* makes the sound, a block of 64 samples at a time, and must never wait: no log line, no file, no memory asked for there. Where the last column says "ours", it names the threads our code calls the function on today; that it is safe on another thread has not been shown.
 
-There are 184 functions bound in the sources. 47 are described below, by subject. The other 137 are listed at the end with their type and the files that bind them: their words are still to be written.
+There are 186 functions bound in the sources. 47 are described below, by subject. The other 139 are listed at the end with their type and the files that bind them: their words are still to be written.
 
 ## The log
 
@@ -116,11 +116,11 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x04020218` | `void* memmove(void* destination, const void* source, u32 count)` | `build_b_storage.cpp` |
 | `0x04020fd8` | `i32 float_to_int(u32 a)` | `build_e_screens.cpp`, `build_r4b_duck.cpp` |
 | `0x04021310` | `u32 rom_float_to_int(u32)` | `build_b_mix.cpp` |
-| `0x04021854` | `u32 float_from_int(i32 value)` | `build_e_screens.cpp`, `build_k_clip.cpp`, `build_k_clips.cpp`, `build_r4b_mixer.cpp` |
+| `0x04021854` | `u32 int_to_float(i32 value)` | `build_e_screens.cpp`, `build_k_clip.cpp`, `build_k_clips.cpp`, `build_r4b_mixer.cpp` and 1 more |
 | `0x040218a0` | `u32 rom_value_to_float(u32)` | `build_b_mix.cpp` |
 | `0x040218e0` | `u32 rom_float_sub(u32, u32)` | `build_b_mix.cpp` |
 | `0x040218e2` | `u32 rom_float_add(u32 a, u32 b)` | `build_b_mix.cpp`, `build_e_screens.cpp`, `build_r4b_duck.cpp` |
-| `0x040219e4` | `u32 rom_float_div(u32 a, u32 b)` | `build_b_mix.cpp`, `build_e_screens.cpp`, `build_r4b_mixer.cpp` |
+| `0x040219e4` | `u32 rom_float_div(u32 a, u32 b)` | `build_b_mix.cpp`, `build_e_screens.cpp`, `build_r4b_mixer.cpp`, `build_t_tape.cpp` |
 | `0x04021ac0` | `u32 rom_float_mul(u32 a, u32 b)` | `build_b_mix.cpp`, `build_e_screens.cpp`, `build_r4b_duck.cpp` |
 | `0x04021bdc` | `u32 rom_half_to_float(u32)` | `build_b_mix.cpp` |
 | `0x04022ea8` | `void* memset(void* destination, int value, u32 count)` | `build_b_edit.cpp`, `build_b_storage.cpp` |
@@ -135,6 +135,7 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8c084748` | `const char* json_cstring(const void* value)` | `build_r6b_keeps.cpp` |
 | `0x8c084782` | `void json_to_string(void* out_string, void* json)` | `build_r2_lfopresets.cpp`, `build_r6c_chain.cpp` |
 | `0x8c0a4730` | `long long free_space(const char* path)` | `build_r4c_door.cpp` |
+| `0x8c0ba4f0` | `int master_screen(void* self)` | `build_t_tape.cpp` |
 | `0x8c0bb684` | `void master_pick(void* controller, u32 id)` | `build_r6d_effects.cpp` |
 | `0x8c0bce20` | `void mode_switch(int mode)` | `build_r4b_duck.cpp` |
 | `0x8c0c1dd0` | `void* tape_model(void)` | `build_b_mix.cpp`, `build_b_record.cpp`, `build_r4b_duck.cpp`, `build_r6b_keeps.cpp` |
@@ -188,7 +189,8 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8d504496` | `void reset_synth(u32 voice)` | `build_i_lfo4.cpp` |
 | `0x8d504854` | `void page_copy(u32 slot, u32 type, int cls)` | `build_i_lfo4.cpp` |
 | `0x8d505390` | `void build(int index, int type)` | `build_r6c_chain.cpp`, `build_r6d_effects.cpp` |
-| `0x8d51233c` | `int random_param(int type, int index, int bias)` | `build_r6c_chain.cpp` |
+| `0x8d511d24` | `void knob(int turn, const short* row, volatile u32* word, int absolute)` | `build_t_tape.cpp` |
+| `0x8d51233c` | `int random_param(int type, int index, int bias)` | `build_r6c_chain.cpp`, `build_t_tape.cpp` |
 | `0x8d5168f4` | `void* mixer_values(void)` | `build_r4b_mixer.cpp` |
 | `0x8d516c90` | `void* vu_values(void)` | `build_e_screens.cpp`, `build_r4b_duck_alone.cpp`, `build_r4b_mixer.cpp` |
 | `0x8d51750c` | `const char* param_name(int kind, int index)` | `build_r5_lfopage.cpp` |
@@ -206,14 +208,14 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8f00b1d0` | `void split(u32 track, i32 position)` | `build_d_clip.cpp` |
 | `0x8f00c5e0` | `void clipboard_load(void)` | `build_k_clip.cpp` |
 | `0x8f011068` | `void* factory(u32 type, u32 index)` | `build_r6d_effects.cpp` |
-| `0x8f01e3ec` | `i32* track_output(int track)` | `build_b_record.cpp` |
+| `0x8f01e3ec` | `i32* track_output(int track)` | `build_b_record.cpp`, `build_t_tape.cpp` |
 | `0x8f01ec34` | `int read_block(int speed, void* state, int rolling)` | `build_b_play.cpp`, `build_r4b_duck_alone.cpp` |
-| `0x8f01f4e0` | `void mixer(int speed, void* state)` | `build_b_play.cpp` |
+| `0x8f01f4e0` | `void mixer(int speed, void* state)` | `build_b_play.cpp`, `build_t_tape.cpp` |
 | `0x8f01ff94` | `void set_position(i32 position)` | `build_d_clip.cpp` |
 | `0x8fc21280` | `Slot* slot_for_logical(int logical)` | `build_b_play.cpp`, `build_b_xfade.cpp`, `build_r4b_duck.cpp` |
 | `0x8fc218f8` | `void invalidate_range(i32 start, i32 end)` | `build_b_edit.cpp` |
 | `0x8fc21994` | `i32 tape_handle(void)` | `build_b_storage.cpp` |
-| `0x8fc219a8` | `int tape_index(void)` | `build_b_storage.cpp`, `build_k_clips.cpp`, `build_k_sums.cpp`, `build_l3_maps.cpp` |
+| `0x8fc219a8` | `int tape_index(void)` | `build_b_storage.cpp`, `build_k_clips.cpp`, `build_k_sums.cpp`, `build_l3_maps.cpp` and 1 more |
 | `0x8fc21bac` | `i32 tape_io_read(u32 track, u32 byte_offset, u32 length, void* buffer)` | `build_b_edit.cpp`, `build_b_storage.cpp` |
 | `0x8fc21d1c` | `i32 tape_io_write(u32 track, u32 byte_offset, u32 length, void* buffer)` | `build_b_edit.cpp`, `build_b_storage.cpp` |
 | `0x8fc22064` | `void mark_map_dirty(void)` | `build_b_storage.cpp`, `build_k_sums.cpp` |
@@ -223,8 +225,8 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8fc22a14` | `i32 drop_oldest(void)` | `build_b_storage.cpp` |
 | `0x8fc22af0` | `i32 take_snapshot(void)` | `build_b_storage.cpp` |
 | `0x8fc25ebc` | `u8* colour_pointer(void* screen, const char* id, int optional)` | `build_e_screens.cpp` |
-| `0x8fc261fc` | `u32* screens(void)` | `build_r5_lfopage.cpp`, `build_r6d_cards.cpp` |
-| `0x8fc273f0` | `u32 screen_of(u32 type)` | `build_r6d_effects.cpp` |
+| `0x8fc261fc` | `u32* screens(void)` | `build_r5_lfopage.cpp`, `build_r6d_cards.cpp`, `build_t_tape.cpp` |
+| `0x8fc273f0` | `int fx_screen(int type)` | `build_r6d_effects.cpp`, `build_t_tape.cpp` |
 | `0x8fc274ac` | `u32 engine_screen(u32 type)` | `build_r6d_engines.cpp` |
 | `0x8fc27678` | `u32 draw(u32, u32, u32)` | `build_r2_cost.cpp` |
 | `0x8fc356a0` | `i32 meter_fixed(u32 amp)` | `build_e_screens.cpp`, `build_r4b_duck.cpp` |

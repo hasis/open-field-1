@@ -1154,6 +1154,27 @@
    "sum": "0xc9f1010d",
    "group": "sidechain",
    "name": "A word in the signal flow controller's table: its knob handler."
+  },
+  {
+   "address": "0x8400f2c8",
+   "length": 4,
+   "sum": "0x7ea92ac7",
+   "group": "tape train",
+   "name": "A word in the mixer controller's table: the function that says which screen to show."
+  },
+  {
+   "address": "0x8d5156d0",
+   "length": 8,
+   "sum": "0x79c6abcc",
+   "group": "tape train",
+   "name": "The start of the function every effect screen takes the effect's values from."
+  },
+  {
+   "address": "0x8d5154e8",
+   "length": 8,
+   "sum": "0x7788546d",
+   "group": "tape train",
+   "name": "The start of the function every effect screen takes the effect's levels from."
   }
  ],
  "image": [
@@ -2315,6 +2336,41 @@
      "form": "word",
      "target": "op1f_duck_encoder",
      "does": "Ours: the knobs set the sidechain's source, amount, hold and release, and four more values with shift."
+    }
+   ]
+  },
+  {
+   "file": "module/build_l3_tape_train_table.s",
+   "part": "tape train",
+   "symbol": "op1f_boot_table",
+   "entries": [
+    {
+     "address": "0x11a0829a",
+     "form": "call",
+     "target": "op1f_tt_mixer",
+     "does": "Only when the pack `8 tracks` is away: a call to ours, which runs each track's effect train on that track's buffer, adds what the trains changed into the tape's two sums, and then makes the firmware's call."
+    },
+    {
+     "address": "0x8400f2c8",
+     "form": "word",
+     "target": "op1f_tt_master_screen",
+     "does": "Ours answers an effect's own screen while that effect of a tape wagon is shown on it, and the firmware's answer otherwise."
+    },
+    {
+     "address": "0x8d5156d0",
+     "form": "jump",
+     "target": "op1f_tt_values_entry",
+     "room": "op1f_tt_values_room",
+     "copies": 8,
+     "does": "A jump to ours, which lets the firmware's function run (through a trampoline) and then, while a tape wagon's effect is shown on the effect's own screen, puts that wagon's values into the answer."
+    },
+    {
+     "address": "0x8d5154e8",
+     "form": "jump",
+     "target": "op1f_tt_levels_entry",
+     "room": "op1f_tt_levels_room",
+     "copies": 8,
+     "does": "A jump to ours, which lets the firmware's function run (through a trampoline) and then, while a tape wagon's effect is shown on the effect's own screen, puts that wagon's levels into the answer."
     }
    ]
   }

@@ -20,7 +20,8 @@
     "base",
     "fx train",
     "lfo",
-    "sidechain"
+    "sidechain",
+    "tape train"
   ],
   "blob": "loader-1.7.3-v1.bin",
   "examples": [
