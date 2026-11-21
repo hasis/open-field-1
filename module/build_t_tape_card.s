@@ -18,7 +18,7 @@ op1f_card_tape_train_level:
 .global op1f_card_tape_train
 .type op1f_card_tape_train, STT_OBJECT
 op1f_card_tape_train:
-    .long 0x44524143, 56, 3, 9
+    .long 0x44524143, 56, 3, 10
     .ascii "tape train"
     .fill 6, 1, 0
     .long tt_frame
@@ -35,5 +35,5 @@ op1f_card_tape_train_folders:
     .fill 6, 1, 0
     .ascii "tapetrain"
     .fill 7, 1, 0
-    .long 0
+    .long 2
 .size op1f_card_tape_train_folders, .-op1f_card_tape_train_folders

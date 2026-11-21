@@ -131,7 +131,6 @@ enum { KEY_T1 = 6, KEY_T4 = 9, LAST_SCREEN = 85, LEVEL_WORDS = TT_LEVEL_WORDS };
 static const char LOG_FILE[] = "op1f/tapetrain.cpp";       // the log shows "tapetrain"
 
 extern "C" const Op1fCard op1f_card_tape_train OP1F_NAMED("op1f_card_tape_train");
-extern "C" int op1f_tapeclone_follow(const Op1fCard* card, unsigned folder, unsigned* seen) asm("op1f_tapeclone_follow") __attribute__((weak));   // tapeclone.pack
 // The base's (module/build_m3_cards.cpp, base 19): this card's page opened with the effect train's own document. Weak:
 // under an older base this pack shows its own page.
 extern "C" int __attribute__((weak)) op1f_train_page_open(const Op1fCard* card) OP1F_NAMED("op1f_train_page_open");
@@ -873,9 +872,9 @@ extern "C" void tt_frame(const Op1fFrame* now) {
         op1f_log(3, LOG_FILE, 2, "tape train: own page %s, the train screen %s; shift and a knob's click on the mixer opens a track's train",
                  document ? "made" : "NOT made", &op1f_train_page_open != 0 ? "offered by the base" : "not offered (an older base): the own page shows the train");
     }
-    // tapeclone.pack (when there): TE cloned or deleted a tape - copy / empty our tape<N>.txt in our own folder (the base only
-    // lets a pack touch its folder from its own frame), then read the mounted tape's trains again.
-    { static unsigned tc_seen; if (&op1f_tapeclone_follow && op1f_tapeclone_follow(&op1f_card_tape_train, 0, &tc_seen) > 0) st.tape = -2; }
+    // Base 21 keeps our folder's tape<N>.txt with TE's tape clone and delete (the folder is per_tape): when it carried one,
+    // the mounted tape's trains are read again and what is held unsaved is dropped (its tape may be the one deleted).
+    { static unsigned tapes_seen; if (now->bytes >= 40u && now->tapes != tapes_seen) { tapes_seen = now->tapes; st.tape = -2; } }
     int tape = STOCK_MOUNTED_TAPE();
     if (tape != st.tape && !now->disk) {                          // another tape: the old one's trains kept, the new one's read
         if (st.tape >= 0 && st.saved_changes != st.changes_seen) save(st.tape);

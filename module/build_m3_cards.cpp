@@ -8,7 +8,8 @@
 //   folders unit's (module/build_m3_folders.cpp), which the frame call asks once, at the first frame, before any
 //   card's frame function, and which asks this unit which cards are in use (op1f_cards_used) and whose frame function
 //   is being called (op1f_cards_calling). A frame function is handed 36 bytes: level 2's 32 and `disk`, not 0 while
-//   the firmware's word [0x84d25bcc] says the disk mode is open (mtp::init writes it, mtp::shutdown clears it).
+//   the firmware's word [0x84d25bcc] says the disk mode is open (mtp::init writes it, mtp::shutdown clears it); since
+//   base 21, 40: and `tapes`, the tape clones and deletes the folders unit has carried (op1f_folders_tapes).
 //   The documents a card made through op1f_picture (module/build_m3_art.cpp tells this unit, op1f_cards_made) are
 //   kept, eight a card: op1f_page_open takes only one of the card's own, and the text unit (module/build_m3_text.cpp)
 //   only one of a card's (op1f_cards_document). An open asked from a frame function while the train's or the UFOs'
@@ -202,6 +203,7 @@ const u32 op1f_level_3 = 3;
 // M3: the folders unit (module/build_m3_folders.cpp), asked once at the first frame, after the check and before any
 // card's frame function: it settles the cards' folders and makes them on the disk.
 extern "C" void op1f_folders_settle() OP1F_NAMED("op1f_folders_settle");
+extern "C" u32 op1f_folders_tapes() OP1F_NAMED("op1f_folders_tapes");      // base 21: the tape clones and deletes carried into the per-tape folders
 
 extern "C" u32 op1f_frame_counter OP1F_NAMED("op1f_frame_counter");         // the measuring unit's count of frames
 
@@ -826,6 +828,7 @@ extern "C" void op1f_cards_frame() {
         state.settled = 1;
         op1f_folders_settle();
     }
+    u32 tapes = op1f_folders_tapes();                       // base 21: before any frame function, so that a pack finds a cloned tape's files when the copy is mounted
     if (state.framed == 0 && state.inputs == 0) return;  // no card asks for a call or for keys: nothing of stock is asked, nothing is said
     Op1fFrame now;
     now.bytes = (u32)sizeof(Op1fFrame);
@@ -839,6 +842,7 @@ extern "C" void op1f_cards_frame() {
     u32 page = page_on_screen(now.screen);
     now.page = page != 0 ? op1f_cards.slots[page - 1].card : 0;
     now.disk = RD32(DISK_OPEN) != 0 ? 1u : 0u;              // M3
+    now.tapes = tapes;                                      // base 21
     if (state.inputs != 0 && now.screen != state.last_screen && state.started > 1) {   // the line that places a screen among the keys
         u32 down_ms = input.last_down_ms, up_ms = input.last_up_ms;
         STOCK_LOG(3, LOG_FILE, 12, "input: screen %u is shown; %u keys down so far, the last %u, %u ms before; %u up, the last %u, %u ms before",

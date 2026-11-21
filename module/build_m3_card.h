@@ -38,6 +38,7 @@
 //     a name     what the computer shows in the disk mode, beside synth, drum, tapes, mixdown, packs, fx and lfo;
 //     a place    where the folder lies on the unit's disk: user/pf/ and the place, a folder of its own;
 //     shown      whether the computer sees it. A folder that is not shown is a pack's private folder (its settings).
+//     per tape   (base 21) whether its files follow the tapes: see "Files per tape" below.
 //   tools/pack_build.py writes the list from the recipe and fills what the recipe leaves out: a folder's name is the
 //   pack's own when the pack has one folder and does not name it; its place is its name; it is shown unless the
 //   recipe says not. A pack names a folder to the helpers by its number in that list, from 0.
@@ -64,6 +65,14 @@
 //   While the disk mode is open (the frame's `disk`), the computer owns the folders: a write is refused with
 //   OP1F_NOT_NOW, and a read sees what the disk holds. A pack that keeps its settings in memory reads its file again
 //   when `disk` goes back to 0, since the computer may have brought a new one.
+//
+//   Files per tape (base 21): a folder whose word `shown` has OP1F_FOLDER_PER_TAPE set keeps files named
+//   tape<N>.<anything>, N being the tape's number, 1 to 8 (TE's tape index and 1). When TE clones a tape, the base
+//   copies every tape<from>.<rest> of every such folder to tape<to>.<rest> and removes a tape<to>.<rest> the source has
+//   not; when TE deletes a tape, the base removes its tape<N>.*. The base does it on the display thread, at its frame,
+//   before any card's frame function, and never while the disk mode is open (a delete made from the computer waits
+//   for the disk mode to close). The frame's `tapes` counts the clones and deletes carried so far: when it changes,
+//   read the mounted tape's file again and drop what is held in memory unsaved, since its tape may be gone.
 //
 //   Text: op1f_text writes a text into a part of a document op1f_picture made, in the firmware's own letters, as the
 //   firmware's lists show theirs. The part is a placeholder in the pack's picture: a group (<g id="...">) holding a
@@ -130,7 +139,7 @@ enum { OP1F_NO_FILE = -1, OP1F_TOO_LARGE = -2, OP1F_NOT_NOW = -3, OP1F_NO_FOLDER
 struct Op1fCard;
 
 // What a card's frame function is handed, the same for every card of a frame.
-//   bytes    the size of what is handed: 28 at level 1, 32 at level 2, 36 at level 3. A later base may hand more;
+//   bytes    the size of what is handed: 28 at level 1, 32 at level 2, 36 at level 3, 40 since base 21. A later base may hand more;
 //            read what you know
 //   frame    the number of the frame, counted by the base
 //   ms       milliseconds since the base's first frame: what op1f_ms answers. It moves once a frame
@@ -146,7 +155,9 @@ struct Op1fCard;
 //   disk     level 3: not 0 while the disk mode is open (the COM key, the computer connected): the computer owns the
 //            folders and op1f_write answers OP1F_NOT_NOW. When it goes back to 0 the computer may have brought,
 //            changed or deleted files in a shown folder
-struct Op1fFrame { unsigned bytes, frame, ms, mode, screen, shift, popup; const Op1fCard* page; unsigned disk; };   // 36 bytes at level 3
+//   tapes    base 21, when `bytes` is 40 or more: the tape clones and deletes the base has carried into the per-tape
+//            folders since the start ("Files per tape" above). When it changes, read the mounted tape's file again
+struct Op1fFrame { unsigned bytes, frame, ms, mode, screen, shift, popup; const Op1fCard* page; unsigned disk, tapes; };   // 40 bytes since base 21 (36 at level 3 before)
 
 // What happened, for an input function (level 2).
 //   OP1F_DOWN        a key went down
@@ -181,7 +192,9 @@ struct Op1fInput { unsigned bytes, what, key; int turn; unsigned mode, screen, s
 // recipe. Each text is zero padded and ended within its sixteen bytes.
 //   name     what the computer shows in the disk mode
 //   place    where the folder lies on the unit's disk, inside user/pf/
-//   shown    not 0 for a folder the computer sees in the disk mode
+//   shown    bits: OP1F_FOLDER_SHOWN for a folder the computer sees in the disk mode; OP1F_FOLDER_PER_TAPE (base 21)
+//            for a folder whose files follow the tapes. A base before 21 takes any bit as shown
+enum { OP1F_FOLDER_SHOWN = 1, OP1F_FOLDER_PER_TAPE = 2 };
 struct Op1fFolder { char name[OP1F_FOLDER_TEXT]; char place[OP1F_FOLDER_TEXT]; unsigned shown; };   // 36 bytes
 
 // A pack's card: constant data in the pack's body, written by tools/pack_build.py from the recipe under the name
@@ -241,7 +254,7 @@ struct Op1fCards { unsigned count, more; Op1fCardSlot slots[OP1F_CARDS_MOST]; };
 #define OP1F_PLACE_IN(type, field) offsetof(type, field)
 #endif
 static_assert(sizeof(unsigned) == 4 && sizeof(void*) == 4, "a card is laid out for words and addresses of four bytes, as the unit's are");
-static_assert(sizeof(Op1fFrame) == 36, "what a frame function is handed is 36 bytes at level 3");
+static_assert(sizeof(Op1fFrame) == 40 && OP1F_PLACE_IN(Op1fFrame, tapes) == 36, "what a frame function is handed is 40 bytes since base 21: level 3's 36 and `tapes`");
 static_assert(OP1F_PLACE_IN(Op1fFrame, popup) == 24 && OP1F_PLACE_IN(Op1fFrame, page) == 28 && OP1F_PLACE_IN(Op1fFrame, disk) == 32,
               "levels 1 and 2's 32 bytes stand as they were, and the disk behind them");
 static_assert(sizeof(Op1fInput) == 36, "what an input function is handed is 36 bytes at level 2");

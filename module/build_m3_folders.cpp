@@ -23,7 +23,17 @@
 //     the thread that handles keys or from the audio thread. A write goes to a temporary file of the base's in tmp/
 //     (tmp/op1f_NN.part, NN the card's place in the list) and is renamed over the pack's file, as the firmware writes
 //     its own; it is refused while the disk mode is open; and it is held by the file's size afterwards, since the
-//     firmware's own close of such a file answers 1 whatever its rename answered.
+//     firmware's own close of such a file answers 1 whatever its rename answered;
+//   keeps the files of the folders that ask for it with the tapes (base 21; the card's word `shown`, OP1F_FOLDER_PER_TAPE):
+//     TE's tape clone 0x8d4fb908 (source index, destination index, a progress function, a fourth word whose slot it
+//     writes) and tape delete 0x8d4fcb38 (index) are hooked through the base's table; the hooks only note the event in a
+//     ring, on the thread that handles the tape list's keys, or the USB device's for a delete from the disk mode. At the
+//     base's frame, before any card's frame function, op1f_folders_tapes carries what was noted into every such folder:
+//     a clone copies tape<src+1>.<rest> to tape<dst+1>.<rest> (through tmp/op1f_tape.part and a rename, as a write) and
+//     removes a tape<dst+1>.<rest> the source has not; a delete removes tape<N+1>.*. Never while the disk mode is open:
+//     the events wait. TE's tape list ejects the source before the clone and mounts the copy after it, so a pack that
+//     reads its file when the mounted tape changes finds the copy there; the frame's `tapes` (the events carried)
+//     tells a pack that its files changed under it.
 //
 // The firmware's calls, each as it was read at its callers: the disk mode's folder maker 0x8fcaeb10 and its file
 // adder 0x8fcaed68; the heap 0x8d4e63bc; the file class's constructor 0x8fcbabb8, whose twelve virtuals a file of
@@ -35,7 +45,8 @@
 // error: %s`), close 0x8fcba8ac; rename 0x8c051f88(from, to) (1 when it
 // was made); and the word [0x84d25bcc], not 0 while the disk mode is open. Each takes a C string: no stock string is
 // made here, so none has to be given back. Nothing is divided (the module links no runtime). Compiled for the PC as
-// it is, with OP1F_HOST defined, for tests this tree does not hold: the stand-ins come in through mock_files_m3.h.
+// it is, with OP1F_HOST defined, for tests: the stand-ins come in through mock_files_m3.h (tools/tests/host/, with the
+// test of the per-tape folders, tapes_test.cpp).
 
 #include "build_m3_card.h"
 
@@ -116,6 +127,7 @@ struct Folder {
     u32 shown;                                         // the computer sees it
     u32 kept;                                          // its place is this folder's: the pack has it
     u32 made;                                          // it is on the disk
+    u32 per_tape;                                      // base 21: its files follow TE's tape clone and delete
 };
 
 static Folder folders[ALL];
@@ -251,7 +263,7 @@ extern "C" void op1f_folders_settle() {
             Folder* f = &folders[folder_count];
             f->slot = i;
             f->index = k;
-            f->shown = f->kept = f->made = 0;
+            f->shown = f->kept = f->made = f->per_tape = 0;
             int plain = folder_text(list[k].name) && folder_text(list[k].place);
             for (u32 c = 0; c < (u32)TEXT; ++c) {
                 f->name[c] = plain ? list[k].name[c] : 0;
@@ -260,9 +272,11 @@ extern "C" void op1f_folders_settle() {
             const char* why = "NOT the pack's: its name or its place is not a folder's text";
             const char* other = "";
             u32 kept = 0;
-            if (plain) why = refused(f, folder_count, &other, &kept, list[k].shown);
+            u32 asked = list[k].shown & (u32)OP1F_FOLDER_SHOWN;                       // bit 0; bit 1 (base 21): per tape
+            if (plain) why = refused(f, folder_count, &other, &kept, asked);
             f->kept = kept;
-            f->shown = kept && why == 0 && list[k].shown != 0;
+            f->shown = kept && why == 0 && asked != 0;
+            f->per_tape = kept && (list[k].shown & (u32)OP1F_FOLDER_PER_TAPE) != 0;
             char path[PATH];
             const char* disk = "nothing made";
             if (kept) {
@@ -274,10 +288,11 @@ extern "C" void op1f_folders_settle() {
                 f->made = made != 0 && STOCK_IS_FOLDER(open) != 0;
                 disk = !f->made ? "could NOT be made on the disk" : there ? "already on the disk" : "made on the disk";
             }
-            const char* says = why ? why : list[k].shown ? "shown in the disk mode" : "not shown, as the card says";
+            const char* says = why ? why : asked ? "shown in the disk mode" : "not shown, as the card says";
             if (f->shown) ++shown; else if (kept) ++hidden; else ++lost;
-            STOCK_LOG(why && !kept ? 1 : (why || !f->made) ? 2 : 3, LOG_FILE, 1, "folders: '%s' folder %u of %u, '%s' at %s%s/: %s%s%s%s, %s",
-                      card->name, k + 1, count, plain ? f->name : "?", ROOT, plain ? f->place : "?", says, other[0] ? " '" : "", other, other[0] ? "'" : "", disk);
+            STOCK_LOG(why && !kept ? 1 : (why || !f->made) ? 2 : 3, LOG_FILE, 1, "folders: '%s' folder %u of %u, '%s' at %s%s/: %s%s%s%s, %s%s",
+                      card->name, k + 1, count, plain ? f->name : "?", ROOT, plain ? f->place : "?", says, other[0] ? " '" : "", other, other[0] ? "'" : "", disk,
+                      f->per_tape ? ", its files follow the tapes" : "");
             ++folder_count;
         }
     }
@@ -449,6 +464,155 @@ extern "C" int op1f_write(const Op1fCard* card, unsigned folder, const char* nam
     if (files.written <= (u32)LINES_SAID)
         STOCK_LOG(3, LOG_FILE, 8, "files: '%s' wrote %s, %u bytes: it landed (%u written since the start)", pack_name(slot), path, bytes, files.written);
     return (int)bytes;
+}
+
+// ---------------------------------------------------------------- the tapes (base 21)
+
+enum { TAPE_RING = 16, TAPES = 8, CHUNK = 4096, TAPE_CLONE = 1, TAPE_DELETE = 2, TAPE_PREFIX = 6 };
+
+struct TapeEvent { u32 kind, src, dst; };
+static TapeEvent tape_events[TAPE_RING];
+static volatile u32 tapes_noted;                       // events noted since the start; the ring holds the last TAPE_RING
+static u32 tapes_carried;                              // the display thread's: events carried (or passed over) since the start
+static char tape_names[FILES_MOST][NAME];              // the display thread's: one folder's names
+static u8 chunk[CHUNK];                                // the display thread's: a copy's bytes on their way
+static const char TAPE_TEMPORARY[] = "tmp/op1f_tape.part";
+
+// From the hooks: the tape list's key thread, or the USB device's (a delete from the disk mode). It writes no line.
+// ponytail: the two writers are not locked against each other; a clone and a delete from the disk mode never meet.
+static void note_tape(u32 kind, int src, int dst) {
+    if ((u32)src >= (u32)TAPES || (u32)dst >= (u32)TAPES) return;
+    TapeEvent* e = &tape_events[tapes_noted & (TAPE_RING - 1)];
+    e->kind = kind;
+    e->src = (u32)src;
+    e->dst = (u32)dst;
+    BARRIER();                                         // the event before the count
+    tapes_noted = tapes_noted + 1;
+}
+
+#ifndef OP1F_HOST
+// The rooms (zeroed data): the eight bytes each jump of the table displaced, copied there by the base with a jump back
+// behind them. The clone writes its fourth argument's slot, so ours is called with four: sixteen bytes of room.
+typedef int (*TapeCloneFn)(int src, int dst, void* progress, u32 fourth);
+typedef int (*TapeDeleteFn)(int index);
+extern "C" u32 op1f_tapes_clone_room[4] OP1F_NAMED("op1f_tapes_clone_room");
+extern "C" u32 op1f_tapes_delete_room[4] OP1F_NAMED("op1f_tapes_delete_room");
+u32 op1f_tapes_clone_room[4];
+u32 op1f_tapes_delete_room[4];
+
+// The jump at TE's clone lands here: TE clones, then the clone is noted.
+extern "C" int op1f_tapes_clone(int src, int dst, void* progress, u32 fourth) OP1F_NAMED("op1f_tapes_clone");
+extern "C" int op1f_tapes_clone(int src, int dst, void* progress, u32 fourth) {
+    int answer = ((TapeCloneFn)(void*)op1f_tapes_clone_room)(src, dst, progress, fourth);
+    note_tape(TAPE_CLONE, src, dst);
+    return answer;
+}
+
+// The jump at TE's delete lands here: the delete is noted, then TE deletes.
+extern "C" int op1f_tapes_delete(int index) OP1F_NAMED("op1f_tapes_delete");
+extern "C" int op1f_tapes_delete(int index) {
+    note_tape(TAPE_DELETE, index, index);
+    return ((TapeDeleteFn)(void*)op1f_tapes_delete_room)(index);
+}
+#endif
+
+// "tape<n>." at the start of a name, n 1 to 8: TAPE_PREFIX, or 0.
+static u32 tape_prefix(const char* s, u32 n) {
+    return s[0] == 't' && s[1] == 'a' && s[2] == 'p' && s[3] == 'e' && s[4] == (char)('0' + n) && s[5] == '.' ? (u32)TAPE_PREFIX : 0u;
+}
+
+// `from` copied over `to` through the base's temporary file and a rename, as op1f_write lands a file: 1 when `to`
+// holds it whole, else 0 and the temporary file taken off the disk.
+static int copy_file(const char* from, const char* to) {
+    int size = STOCK_FILE_SIZE(from);
+    if (size < 0) return 0;
+    if (!files.temporary_made) files.temporary_made = STOCK_MAKE_FOLDERS(TEMPORARY) != 0 ? 1u : 0u;
+    int in = STOCK_OPEN(from, READ_MODE);
+    if (in < 0) return 0;
+    int out = STOCK_OPEN(TAPE_TEMPORARY, WRITE_MODE);
+    u32 done = 0;
+    while (out >= 0) {
+        int got = STOCK_READ(chunk, 1, CHUNK, in);
+        if (got <= 0 || STOCK_WRITE(chunk, 1, (u32)got, out) != got) break;
+        done += (u32)got;
+    }
+    STOCK_CLOSE(in);
+    if (out >= 0) STOCK_CLOSE(out);
+    if (out >= 0 && done == (u32)size && STOCK_RENAME(TAPE_TEMPORARY, to) && STOCK_FILE_SIZE(to) == size) return 1;
+    STOCK_FILE_REMOVE(TAPE_TEMPORARY);
+    return 0;
+}
+
+// One event on one per-tape folder.
+static void carry(const TapeEvent* e, const Folder* f) {
+    char path[PATH], other[PATH];
+    folder_path(path, f, 0);
+    void* dir = STOCK_DIR_OPEN(path);
+    if (dir == 0) {
+        STOCK_LOG(1, LOG_FILE, 14, "tapes: could NOT list %s", path);
+        return;
+    }
+    u32 count = 0;
+    for (;;) {
+        const char* entry = (const char*)STOCK_DIR_NEXT(dir);
+        if (!entry) break;
+        const char* name = entry + DIR_NAME_AT;
+        if (count == (u32)FILES_MOST || !file_name(name)) continue;
+        u32 at = 0;
+        for (; name[at]; ++at) tape_names[count][at] = name[at];
+        tape_names[count++][at] = 0;
+    }
+    STOCK_DIR_CLOSE(dir);
+    const u32 src = e->src + 1, dst = e->dst + 1;
+    u32 copied = 0, removed = 0, failures = 0;
+    for (u32 i = 0; i < count; ++i) {
+        const char* name = tape_names[i];
+        file_path(path, f, name);
+        if (STOCK_IS_FOLDER(path)) continue;
+        u32 at = tape_prefix(name, dst);
+        if (at && e->kind == TAPE_CLONE) {                                         // a tape<dst>.<rest> the source has not
+            for (u32 j = 0; j < count && at; ++j)
+                if (tape_prefix(tape_names[j], src) && same(tape_names[j] + TAPE_PREFIX, name + TAPE_PREFIX)) at = 0;
+        }
+        if (at) {
+            STOCK_FILE_REMOVE(path);
+            if (STOCK_FILE_SIZE(path) < 0) ++removed; else ++failures;
+        }
+        if (e->kind == TAPE_CLONE && tape_prefix(name, src)) {
+            char to[NAME];
+            u32 n = 0;
+            for (; name[n]; ++n) to[n] = name[n];                                   // the same length: one digit for another
+            to[n] = 0;
+            to[4] = (char)('0' + dst);
+            file_path(other, f, to);
+            if (copy_file(path, other)) ++copied; else ++failures;
+        }
+    }
+    folder_path(path, f, 0);
+    if (e->kind == TAPE_CLONE)
+        STOCK_LOG(failures ? 1 : 3, LOG_FILE, 15, "tapes: tape %u cloned to tape %u: %s/ %u file(s) copied, %u removed, %u NOT done", src, dst, path, copied, removed, failures);
+    else
+        STOCK_LOG(failures ? 1 : 3, LOG_FILE, 16, "tapes: tape %u deleted: %s/ %u file(s) removed, %u NOT done", src, path, removed, failures);
+}
+
+// From the cards unit's frame call, every frame, before any card's frame function, on the display thread: the events
+// noted since the last call carried into every per-tape folder, unless the disk mode is open. Answers the events
+// carried since the start: the frame's `tapes`.
+extern "C" u32 op1f_folders_tapes() OP1F_NAMED("op1f_folders_tapes");
+extern "C" u32 op1f_folders_tapes() {
+    u32 now = tapes_noted;
+    if (now == tapes_carried || !settled || RD32(DISK_OPEN) != 0) return tapes_carried;
+    if (now - tapes_carried > (u32)TAPE_RING) {
+        STOCK_LOG(1, LOG_FILE, 17, "tapes: %u tape event(s) passed over: more than the base holds between two frames", now - tapes_carried - (u32)TAPE_RING);
+        tapes_carried = now - (u32)TAPE_RING;
+    }
+    BARRIER();                                                                      // the count before the events
+    for (; tapes_carried != now; ++tapes_carried) {
+        const TapeEvent* e = &tape_events[tapes_carried & (TAPE_RING - 1)];
+        for (u32 n = 0; n < folder_count; ++n)
+            if (folders[n].per_tape && folders[n].made) carry(e, &folders[n]);
+    }
+    return tapes_carried;
 }
 
 // ---------------------------------------------------------------- the disk mode

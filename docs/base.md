@@ -83,7 +83,7 @@ extern "C" void wink_frame(const Op1fFrame* now) OP1F_NAMED("wink_frame");
 
 | Field | What |
 | --- | --- |
-| `bytes` | The size of what is handed: 28 at level 1, 32 at level 2, 36 at level 3. A later base may hand more: read what you know |
+| `bytes` | The size of what is handed: 28 at level 1, 32 at level 2, 36 at level 3, 40 since base 21. A later base may hand more: read what you know |
 | `frame` | The number of the frame, counted by the base |
 | `ms` | Milliseconds since the base's first frame. It moves once a frame |
 | `mode` | The mode the unit is in: 0 synth, 1 drum, 2 tape, 3 mixer |
@@ -92,6 +92,7 @@ extern "C" void wink_frame(const Op1fFrame* now) OP1F_NAMED("wink_frame");
 | `popup` | Not 0 while the power popup is on the screen: the last moment to say something in the log |
 | `page` | Level 2: the card whose page is shown, or 0 ([below](#level-2-a-page-with-keys-and-knobs)) |
 | `disk` | Level 3: not 0 while the disk mode is open ([below](#the-disk-mode)) |
+| `tapes` | Base 21, when `bytes` is 40 or more: the tape clones and deletes the base has carried into the folders that keep files per tape ([below](#files-per-tape)). When it changes, read the mounted tape's file again |
 
 What a frame function must keep to:
 
@@ -261,6 +262,7 @@ It answers not 0 to take the event: the firmware then never sees it, and no pack
 | `name` | What the computer shows in the disk mode, beside `synth`, `drum`, `tapes`, `mixdown`, `packs`, `fx` and `lfo` |
 | `place` | Where the folder lies on the unit's disk: `user/pf/` and the place, a folder of its own |
 | `shown` | Whether the computer sees it. A folder that is not shown is the pack's private folder, for its settings |
+| `per_tape` | Base 21: whether its files follow the tapes ([below](#files-per-tape)). False unless the recipe says true |
 
 The recipe may leave out what follows from the rest: a folder's `name` is the pack's own name when the pack has one folder and does not name it; its `place` is its name; it is `shown` unless the recipe says false. A pack names a folder to the helpers by its number in the list, from 0.
 
@@ -318,6 +320,30 @@ The base says what the computer was shown, and each file it brings, in the log:
 ```
 folders: the disk mode shows 'list' with 1 of the 1 file(s) of user/pf/list/ (listed); 0 more, 0 folder(s) inside and 0 other name(s) not shown
 folders: the computer brings a new file, user/pf/list/note 01.txt: a place is made for it
+```
+
+### Files per tape
+
+A pack that keeps something for each tape (markers, a tape's effects) keeps it in files named `tape<N>.<anything>`, `N` being the tape's number, 1 to 8. The firmware does not know these files: when it copies a tape, the copy would start with nothing, and when it deletes one, the next tape made in its place would find the old files. A folder that says `"per_tape": true` in the recipe has the base take care of that:
+
+```json
+"folders": [ { "name": "markers", "place": "markers", "per_tape": true } ]
+```
+
+- **When the firmware copies a tape** (the tape list's copy), the base copies every `tape<from>.<rest>` of the folder to `tape<to>.<rest>`, and removes a `tape<to>.<rest>` that has no `tape<from>.<rest>`.
+- **When the firmware deletes a tape** (from the tape list, or from the computer in the disk mode), the base removes every `tape<N>.<rest>` of the folder.
+- Other names, `tape10.txt` and folders inside among them, are left alone.
+
+The base does it at its frame, on the display thread, before it calls any frame function, and never while the disk mode is open: a tape deleted from the computer has its files removed once the disk mode closes. A copy is written as a write is, to `tmp/op1f_tape.part` and renamed, so a file is whole or not there. The firmware's tape list takes the source tape out before it copies and puts the copy in afterwards, so a pack that reads its file when the mounted tape changes finds the copy's files there.
+
+The frame's `tapes` counts the copies and deletes the base has carried. **When it changes, read the mounted tape's file again, and drop what you hold for it that is not saved**: its tape may be the one deleted, and a save would bring its file back. Base 21 or later hands `tapes`; an older one hands 36 bytes and copies nothing.
+
+The base tells the tool's word `shown` apart: bit 0 is `shown`, bit 1 is `per_tape`, so the card keeps its size. A base before 21 takes any bit as shown, so a private folder that says `per_tape` is shown to the computer there.
+
+```
+folders: 'markers' folder 1 of 1, 'markers' at user/pf/markers/: shown in the disk mode, already on the disk, its files follow the tapes
+tapes: tape 1 cloned to tape 3: user/pf/markers/ 1 file(s) copied, 0 removed, 0 NOT done
+tapes: tape 2 deleted: user/pf/markers/ 1 file(s) removed, 0 NOT done
 ```
 
 ### Files
@@ -379,6 +405,7 @@ The base's lines tell how a pack fares on a unit. Each line of a log begins with
 | `op1f_cards` | `input:` | The keys and turns that came, and how many packs took; at each change of screen, the last key down and up |
 | `op1f_folders` | `folders:` | Each folder's place and whether it is shown; what the disk mode shows; each file the computer brings or deletes |
 | `op1f_folders` | `files:` | A write that landed, a write or read that failed, a call that was refused |
+| `op1f_folders` | `tapes:` | Base 21: what a tape's copy or delete did to each folder that keeps files per tape |
 | `op1f_text` | `text:` | A text made of a part, or refused |
 | `op1f_tape_art` | `artwork` | A picture put together on the unit, and from what |
 | | `aud` | Every sixteenth second: the share of the processor the audio thread took, the longest block, and the blocks a second |
@@ -422,7 +449,7 @@ A pack that needs something new of the base comes with a change to the base ([be
 
 The base is a pack: a change to it is a new `base.pack`, built from `packs/base.json` and the sources it names, and copied onto the unit. No install.
 
-1. **The sources.** The cards, the page, keys and knobs: `module/build_m3_cards.cpp` and `module/build_m2_input.s`. Folders and files: `module/build_m3_folders.cpp`. Text: `module/build_m3_text.cpp`. Pictures: `module/build_m3_art.cpp`. The disk mode's folders: `module/build_m3_disk.cpp`. The interface's text: `module/build_m3_card.h`.
+1. **The sources.** The cards, the page, keys and knobs: `module/build_m3_cards.cpp` and `module/build_m2_input.s`. Folders and files, and the files per tape: `module/build_m3_folders.cpp` (its test on the PC: `tools/tests/host/tapes_test.cpp`). Text: `module/build_m3_text.cpp`. Pictures: `module/build_m3_art.cpp`. The disk mode's folders: `module/build_m3_disk.cpp`. The interface's text: `module/build_m3_card.h`.
 2. **A new level** is a new header beside the last one, a new card's size behind the last field, and a new mark, `op1f_level_4`, which the base offers and a card of that level needs. Every field and every name of the levels before stays where it is, with its meaning: a pack built for an earlier level runs on the new base as it is.
 3. **`packs/base.json`**: a new `version`. A new `release`, `0.4` say, when the start screen is to show it (one to eight characters of `0`-`9`, `A`-`Z`, `a`-`z`, `.`, `_` and `-`); `tools/pack_build.py release` then writes its source, `module/build_m3_base_release.s`, again from the recipe. A new `interface` number only when a name the four features use changes its meaning; then each of them is built again naming the new number.
 4. **Build**, and let the build write the new size and SHA-256 ([building](build.md), "If you change something").
