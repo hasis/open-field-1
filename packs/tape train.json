@@ -1,0 +1,60 @@
+{
+  "about": "The effect train on the tape tracks: up to four effects on each of tracks 1 to 4, other packs' wagons and the firmware's delay, grid, punch, phone and fazer, kept with each tape. A tap on a wagon with one of the firmware's effects shows that effect's own screen with the wagon's values; a tap on another pack's wagon shows that pack's page, and the 1st knob's click or the mixer key comes back to the train. Shift and the Nth knob's click on the mixer opens track N's train, on the effect train's own screen (base 19 or later; an older base shows a plain page). Needs the base (base.pack); with the pack 8 tracks there, 8 tracks 8 or later runs the trains.",
+  "name": "tape train",
+  "version": 6,
+  "interface": 1,
+  "build": "build_m1_tape_train",
+  "sources": [
+    "module/build_t_tape.cpp",
+    "module/build_t_tape_plate.s",
+    "module/build_t_tape_card.s",
+    "module/build_t_tape_pictures.s",
+    "module/build_l3_tape_train_table.s"
+  ],
+  "works_with": [
+    {
+      "name": "base",
+      "interface": 2,
+      "needed": true
+    },
+    {
+      "name": "8 tracks",
+      "interface": 1,
+      "needed": false
+    }
+  ],
+  "serves": [
+    "base",
+    "8 tracks"
+  ],
+  "exports": [],
+  "pictures": [
+    {
+      "name": "tapetrain.svg",
+      "file": "pictures/tapetrain/tapetrain.svg.make"
+    }
+  ],
+  "card": {
+    "level": 3,
+    "frame": "tt_frame",
+    "pick": null,
+    "pictures": true,
+    "input": "tt_input",
+    "folders": [
+      {
+        "name": "tape train",
+        "place": "tapetrain",
+        "shown": false
+      }
+    ]
+  },
+  "marks": [
+    {
+      "site": "0x11a0829a",
+      "away": "8 tracks"
+    }
+  ],
+  "named": true,
+  "sum": true,
+  "path": null
+}

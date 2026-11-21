@@ -520,10 +520,28 @@ extern "C" u32 op1f_cards_calling() {
     return here <= at && at - here < (u32)CALLING_REACH ? calling : 0u;
 }
 
+static int ask_page(int slot, void* document);
+
 extern "C" int op1f_page_open(const Op1fCard* card, void* document) {
     int slot = slot_of(card);
     if (slot < 0 || document == 0) return 0;
     if (!made_by((u32)slot, document)) return 0;                                   // M3: a document this card made, and no other
+    return ask_page(slot, document);
+}
+
+// Base 19: a card's page opened with the effect train's own document (module/build_h_train.cpp), which the base's train
+// unit dresses from the pack's view: the pack `tape train` shows a tape track's train so, in the mixer. Answers 0
+// while the train's screen is not made.
+extern "C" void* op1f_train_document() OP1F_NAMED("op1f_train_document");
+extern "C" int op1f_train_page_open(const Op1fCard* card) OP1F_NAMED("op1f_train_page_open");
+extern "C" int op1f_train_page_open(const Op1fCard* card) {
+    int slot = slot_of(card);
+    void* document = op1f_train_document();
+    if (slot < 0 || document == 0) return 0;
+    return ask_page(slot, document);
+}
+
+static int ask_page(int slot, void* document) {
     if (op1f_cards_calling() == (u32)slot + 1u && state.view_was != 0) {           // M3: from its frame function while the train's or the UFOs' page is shown
         ++state.refused_opens;
         return 0;

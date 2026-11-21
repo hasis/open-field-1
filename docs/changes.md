@@ -4,7 +4,7 @@ Every place where open-field changes OS 1.7.3+0 of the OP-1 Field, and nothing e
 
 It holds addresses and our own words. It quotes no instruction of the firmware and gives none of its bytes. For each place the profile keeps a checksum of the firmware's own bytes there, so that the loader can tell the place before it changes it; a unit with another firmware is left as it is.
 
-There are 131 places. 2 of them are changed in the firmware file, by the builder, on the owner's own computer. The others are changed in the running firmware, in memory, at every start: 138 changes in 7 tables. A place that two packs can use is listed under each.
+There are 134 places. 2 of them are changed in the firmware file, by the builder, on the owner's own computer. The others are changed in the running firmware, in memory, at every start: 142 changes in 8 tables. A place that two packs can use is listed under each.
 
 ## In the firmware file, by the builder
 
@@ -196,6 +196,17 @@ The pack `sidechain`: one tape track turned down by another, or by the beat.
 | `0x84010200` | a word of data | `op1f_duck_key_shift` | A word in the signal flow controller's table: its handler for a key pressed with shift. | Ours: shift and the mixer key change between the sidechain's page and the firmware's signal flow screen. |
 | `0x84010204` | a word of data | `op1f_duck_key_up` | A word in the signal flow controller's table: its key-up handler. | Ours deals with the keys of the sidechain's page; the firmware's own handling runs for every other key. |
 | `0x84010208` | a word of data | `op1f_duck_encoder` | A word in the signal flow controller's table: its knob handler. | Ours: the knobs set the sidechain's source, amount, hold and release, and four more values with shift. |
+
+### `tape train` (4)
+
+The pack `tape train`: up to four effects on each tape track, kept with the tape.
+
+| Address | Change | Function of ours | What stands there | What ours does |
+| --- | --- | --- | --- | --- |
+| `0x11a0829a` | a call | `op1f_tt_mixer` | In the tape's audio driver: the call of the tape mixer. | Only when the pack `8 tracks` is away: a call to ours, which runs each track's effect train on that track's buffer, adds what the trains changed into the tape's two sums, and then makes the firmware's call. |
+| `0x8400f2c8` | a word of data | `op1f_tt_master_screen` | A word in the mixer controller's table: the function that says which screen to show. | Ours answers an effect's own screen while that effect of a tape wagon is shown on it, and the firmware's answer otherwise. |
+| `0x8d5156d0` | a jump, with a trampoline of 8 bytes | `op1f_tt_values_entry` | The start of the function every effect screen takes the effect's values from. | A jump to ours, which lets the firmware's function run (through a trampoline) and then, while a tape wagon's effect is shown on the effect's own screen, puts that wagon's values into the answer. |
+| `0x8d5154e8` | a jump, with a trampoline of 8 bytes | `op1f_tt_levels_entry` | The start of the function every effect screen takes the effect's levels from. | A jump to ours, which lets the firmware's function run (through a trampoline) and then, while a tape wagon's effect is shown on the effect's own screen, puts that wagon's levels into the answer. |
 
 ## Words
 

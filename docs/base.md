@@ -236,6 +236,7 @@ It answers not 0 to take the event: the firmware then never sees it, and no pack
 | --- | --- |
 | The tape key held, with T1 to T4; the mixer key held | `8 tracks` |
 | Shift and the mixer key | `sidechain` |
+| Shift and a knob's click on the mixer (the firmware's own use of it gives way) | `tape train` |
 | T3 on a synth or drum sound; shift and T3 | `fx train` |
 | T4 on a synth sound; shift and T4 | `lfo` |
 | Shift and the metronome key | the example `yoyo` |
@@ -403,6 +404,7 @@ A pack that makes the audio thread slower shows in `aud`, a page that draws slow
 Besides the card, the base holds what our own four features share. A pack by someone else needs none of it.
 
 - **The page of the effect train and of the LFOs**, screen 77 (`module/build_h_train.cpp`), and **the list of presets and the save screen**, screens 37 and 38 (`module/build_h_presets.cpp`), for both kinds of presets. A pack's page is lent on the same screen 77.
+- **The effect train's screen for a tape track** (base 19): `op1f_train_page_open(card)` opens a card's page with the train's own document, and the train unit dresses it in the mixer from `op1f_tapetrain_view`, which the pack `tape train` offers in fx train's form (`module/build_h_chain.h`, `Op1fChainView`).
 - **The folders `fx` and `lfo` in the disk mode**: the presets of the effect train and of the LFOs, as files. A file in such a folder is one of sixty-four slots, and a delete from the computer empties the slot.
 - **The picture loader's directories of the four features**, each offered under a name the base knows: `op1f_art_sidechain`, `op1f_art_lfo`, `op1f_art_fx_train`, `op1f_art_8_tracks`. A feature whose pictures are instructions needs one of the marks `op1f_art_maker_1` to `op1f_art_maker_3`; a pack with a card needs none, since level 1 promises pictures.
 - **A frame function for each feature**, called by its name (`op1f_duck_frame`, `op1f_fx_frame`, `op1f_chain_frame`, `op1f_lfo_alone_frame`, `op1f_sums_frame`, `op1f_xmap_frame`), each an optional name: a feature that is away is not called.

@@ -2,24 +2,24 @@
  "about": "What a build of this tree gives: the size and the SHA-256 of each finished pack file (base.pack, the shared pack every other relies on, and the four features), of the loader (our piece inside the firmware file, as linked and as the file the installer's builder uses) and of the example packs. tools/build_all.py holds its results to these, and its option --update writes them anew after a change that is meant to change them.",
  "files": {
   "8 tracks.pack": {
-   "bytes": 99484,
-   "sha256": "dffc324f1cb0a45fd42592418678904686f5cb240f4b135f4804d43f6cd8bf2f"
+   "bytes": 99576,
+   "sha256": "4586c0fb32fd4c3053f5b227a91d513727e05a8a9c2bb463cbdcca461775b4db"
   },
   "base.pack": {
-   "bytes": 110940,
-   "sha256": "9bf5eed8c4f142f797cb60f32793c6a731ad7d9eb3629628aa2d77d3dab713d8"
+   "bytes": 112568,
+   "sha256": "b3ab7d26863e242604317d835383c96dd0c9b78a06567df786e1207d1f6cb3c4"
   },
   "fx train.pack": {
-   "bytes": 429372,
-   "sha256": "a7502c4b6562a4a54817e262850b4c663447051d2fe69094b5c51a4077685405"
+   "bytes": 429896,
+   "sha256": "90c42a3be517bd3b410f61d4c7e43d47ec426e8acb8f5516392ff42f3fa0920a"
   },
   "lfo.pack": {
    "bytes": 376512,
    "sha256": "f89a4467efbd5f3162bbd8eec59742b90c62a79d217c14d0aa9551ff41cceff4"
   },
   "sidechain.pack": {
-   "bytes": 104062,
-   "sha256": "505570137195cff863a7b794ec35c70b59ad239528ba93c46095cfa16cf689be"
+   "bytes": 104058,
+   "sha256": "a75c9c8dfddce9d05c0c2748e99c9d232da8efd4c38690be59a6e8337b1891d4"
   },
   "loader.bin": {
    "bytes": 25876,
@@ -47,7 +47,11 @@
   },
   "examples/juneaux.pack": {
    "bytes": 52867,
-   "sha256": "345759faec201292376783ca73f9c5d87ac3b9388e171003afb94b24335e3f2a"
+   "sha256": "3c81f665a77573d034ff4a8edf211adee8809bc56bb1b7f3710a9b68dbcbf063"
+  },
+  "tape train.pack": {
+   "bytes": 28226,
+   "sha256": "45faf39a1179839c835bb6c7f93d6535459bf19feb15c4335e63bf87936e3de1"
   }
  }
 }

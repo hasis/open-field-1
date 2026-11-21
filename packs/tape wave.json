@@ -1,0 +1,44 @@
+{
+  "about": "The tape tracks' waveforms on the tape screen: one lane a track (4, or 8 with the pack 8 tracks) in place of the tape deck's drawing, scrolling and zooming with the screen's own view; the firmware's own loop line and its in and out marks stay on top of the waves, and its clip bars are covered. Shift and the 4th knob's click on the tape screen switches between the waves and the classic screen, and the choice is kept. While the waves show, the deck's picture and the transport signs are hidden, so the firmware does not draw them; the classic view shows them again. The peaks are summed on the display thread from the tape's cache as the tape plays or records and kept per tape in the pack's folder; nothing runs on the audio thread and no place of the firmware is changed. Needs the base.",
+  "name": "tape wave",
+  "version": 8,
+  "interface": 1,
+  "build": "build_m1_tape_wave",
+  "sources": [
+    "module/build_w_wave.cpp",
+    "module/build_w_wave_card.s"
+  ],
+  "works_with": [
+    {
+      "name": "base",
+      "interface": 2,
+      "needed": true
+    },
+    {
+      "name": "8 tracks",
+      "interface": 1,
+      "needed": false
+    }
+  ],
+  "serves": [],
+  "exports": [],
+  "pictures": [],
+  "card": {
+    "level": 3,
+    "frame": "tw_frame",
+    "pick": null,
+    "pictures": false,
+    "input": "tw_input",
+    "folders": [
+      {
+        "name": "tape wave",
+        "place": "tapewave",
+        "shown": false
+      }
+    ]
+  },
+  "marks": [],
+  "named": true,
+  "sum": true,
+  "path": null
+}

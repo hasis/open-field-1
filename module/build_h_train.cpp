@@ -102,10 +102,26 @@ extern "C" int __attribute__((weak)) op1f_chain_screen_wanted(int host) asm("op1
 extern "C" const char* __attribute__((weak)) op1f_chain_wagon_name(int type) asm("op1f_chain_wagon_name");   // a wagon of another pack (module/op1f_wagon.h): its name, for its label
 extern "C" const char* __attribute__((weak)) op1f_chain_wagon_art(int type) asm("op1f_chain_wagon_art");     // and its drawing, or 0
 extern "C" void* op1f_svg_train(const char* const* arts, u32 count) asm("op1f_svg_train");                    // build_m3_art.cpp: the train's picture with those drawings
+// Base 19: the pack `tape train` (module/build_t_tape.cpp) shows a tape track's train on this screen, in the mixer. It
+// keeps the train's state, costs and file itself and hands this unit a view of fx train's form; its wagons are numbered
+// as fx train's, so the names and drawings of other packs' wagons come from fx train where it runs, else from it.
+extern "C" void __attribute__((weak)) op1f_tapetrain_view(Op1fChainView* out) asm("op1f_tapetrain_view");
+extern "C" const char* __attribute__((weak)) op1f_tapetrain_wagon_name(int type) asm("op1f_tapetrain_wagon_name");
+extern "C" const char* __attribute__((weak)) op1f_tapetrain_wagon_art(int type) asm("op1f_tapetrain_wagon_art");
+static const char* wagon_name(int type) {
+    if (&op1f_chain_wagon_name != 0) return op1f_chain_wagon_name(type);
+    return &op1f_tapetrain_wagon_name != 0 ? op1f_tapetrain_wagon_name(type) : 0;
+}
+static const char* wagon_art(int type) {
+    if (&op1f_chain_wagon_art != 0) return op1f_chain_wagon_art(type);
+    return &op1f_tapetrain_wagon_art != 0 ? op1f_tapetrain_wagon_art(type) : 0;
+}
 
 static const char LOG_FILE[] = "../src/main/op1f_train.cpp";
 static const u32 MODE_GUI = 0x84d21088u;
+static const u32 CURRENT_MODE = 0x8400f978u;   // base 19b: the mode switch's word, 3 = mixer (the cards' and the input's word); MODE_GUI is not 3 in the mixer: a unit showed the tape train's page open in mode 3 and its view never asked (2026-11-20)
 
+enum { TAPE_HOST = 2 };                                                            // base 19: the host number this unit gives a tape track's train (fx train knows hosts 0 and 1)
 enum { TRAIN_SCREEN_ID = 77, HOSTS = 2, WAGONS = OP1F_CHAIN_WAGONS, TYPES = 11, LFO_KINDS = 6, CARGOS = TYPES + LFO_KINDS, NONE_INDEX = CARGOS, LABEL_DARK0 = 4, LABEL_RED = 8, LABEL_VARIANTS = 9 };   // a label's variants: the four knob colours, their four dark steps (a parked wagon, H3b), red
 // The names and the card's words are CARGOS things: the eleven effects (the firmware's enumeration), then the six LFO kinds (stock's numbering). I6 put the kinds on wagons; since I7 they ride under the UFOs' glass.
 enum { COPIES = 4 };                                                                // H4: each character four times, one per wagon that may carry its effect
@@ -465,7 +481,7 @@ static void build_screen() {
     STOCK_SCREEN_CTOR(screen_object, TRAIN_SCREEN_ID, 0);          // registered at once; the slot is free in 1.7.0 ("ignoring screen 77" at every boot)
     const char* arts[PLUG_ARTS];                                    // other packs' wagons drawn in; a drawing that does not parse leaves the picture as it was
     u32 drawn = 0;
-    for (int i = 0; i < PLUG_ARTS; ++i) { arts[i] = &op1f_chain_wagon_art != 0 ? op1f_chain_wagon_art(TYPES + i) : 0; if (arts[i]) drawn = (u32)i + 1; }
+    for (int i = 0; i < PLUG_ARTS; ++i) { arts[i] = wagon_art(TYPES + i); if (arts[i]) drawn = (u32)i + 1; }
     void* document = drawn ? op1f_svg_train(arts, drawn) : 0;
     if (document == 0) document = op1f_svg_embedded("fxtrain.svg");
     if (document == 0) {                                            // the screen stays registered with no document: the base render draws nothing for it
@@ -882,7 +898,7 @@ static void dress(int host, const Op1fChainView& v, int running) {
         int k = v.order[p] & 3;
         int t = v.type[k];
         int has = t >= 0 && t < TYPES;
-        const char* plug = !has && t >= 0 && &op1f_chain_wagon_name != 0 ? op1f_chain_wagon_name(t) : 0;
+        const char* plug = !has && t >= 0 ? wagon_name(t) : 0;
         int off = (has || plug) && !v.coupled[k];
         int refused = v.full && v.refused_knob == k && v.refused_type >= 0 && v.refused_type < TYPES;
         i32 target_x = FIRST_X + PITCH * p;
@@ -921,7 +937,11 @@ static void dress(int host, const Op1fChainView& v, int running) {
             else { place(n_car[t][c], x, y); shown_car[t][c] = 1; }
         } else if (art >= 0) {
             int c = used_plug[art] < COPIES ? used_plug[art]++ : COPIES - 1;
-            place(off ? n_pdim[art][c] : n_pcar[art][c], x, y);
+            if (off) place(n_pdim[art][c], x, y);                                  // parked: still
+            else {                                                                 // on the line: a gentle sway and bob, as the box car's, each drawing on its own phase
+                const int d = phase_deg(ph08) + 97 * art + 41 * c;
+                rotate_about(n_pcar[art][c], (2 * sin_q(d + 108)) >> 10, 35 * Q, 140 * Q, x, y + ((3 * sin_q(2 * d)) >> 1));
+            }
             shown_pcar[art][c][off] = 1;
         } else {
             int c = used_none < COPIES ? used_none++ : COPIES - 1;
@@ -988,6 +1008,11 @@ static void dress(int host, const Op1fChainView& v, int running) {
 extern "C" int op1f_train_available() asm("op1f_train_available");
 extern "C" int op1f_train_available() { return screen_built; }
 
+// Base 19: the train's document, for module/build_m3_cards.cpp to lend screen 77 with it to the pack tape train; 0
+// while the screen is not made.
+extern "C" void* op1f_train_document() asm("op1f_train_document");
+extern "C" void* op1f_train_document() { return screen_built ? (void*)screen_object[1] : 0; }
+
 extern "C" int op1f_fx_screen_synth(void* self) asm("op1f_fx_screen_synth");
 extern "C" int op1f_fx_screen_synth(void* self) {
     if (&op1f_presets_available != 0 && op1f_presets_available() && &op1f_chain_screen_wanted != 0) { int id = op1f_chain_screen_wanted(0); if (id) return id; }   // H5: the list over the train; H5b: the save screen over both
@@ -1007,15 +1032,17 @@ extern "C" int op1f_fx_screen_drum(void* self) {
 extern "C" void op1f_train_frame() asm("op1f_train_frame");
 extern "C" void op1f_train_frame() {
     int chain = &op1f_chain_view != 0;                                             // J5h: the effect train's unit is there (the pack fx train runs)
-    if (!chain && &op1f_lfotrain_view == 0) return;                                // neither the train nor the LFOs: no screen is made, nothing is said
+    int tape = &op1f_tapetrain_view != 0;                                          // base 19: the pack tape train runs
+    if (!chain && !tape && &op1f_lfotrain_view == 0) return;                       // neither a train nor the LFOs: no screen is made, nothing is said
     build_screen();
     int mode = (int)RD32(MODE_GUI);
-    int host = (mode == 0 || mode == 1) ? mode : -1;
+    int host = (tape && RD32(CURRENT_MODE) == 3u) ? TAPE_HOST : (mode == 0 || mode == 1) ? mode : -1;   // the mixer first: MODE_GUI may still say synth or drum there
     Op1fChainView view;
     view.known = 0; view.open = 0; view.bypassed = 0; view.peak = 0; view.cost_percent = 0;   // what is read of it below when no unit fills it
     int have_view = 0;
-    if (host >= 0 && chain) {
-        op1f_chain_view(host, &view);
+    if (host == TAPE_HOST || (host >= 0 && chain)) {
+        if (host == TAPE_HOST) op1f_tapetrain_view(&view);                         // a tape track's train, in the mixer
+        else op1f_chain_view(host, &view);
         have_view = view.known;
         if (view.peak > last_peak) last_peak = view.peak;
         if (view.peak >= (u32)RUN_PEAK) run_hold = RUN_HOLD_FRAMES;

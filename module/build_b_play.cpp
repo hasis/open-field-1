@@ -337,8 +337,12 @@ extern "C" int op1f_read_block_ext(int speed, void* state, int rolling) {
 // Replaces the driver's call of 0x8f01f4e0 at 0x11a0829a: the stock resampler has just written the 64 stereo
 // sums of tracks 1-4; add the active extension tracks with the same arithmetic, then let the stock mixer
 // filter the result.
+// The pack `tape train` (module/build_t_tape.cpp): each track's effect train, run on the stock tracks' buffers before
+// tracks 5-8 are added. Weak: without that pack nothing changes. Its own entry at this call is made only while 8 tracks is away.
+extern "C" void __attribute__((weak)) op1f_tapetrain_block() asm("op1f_tapetrain_block");
 extern "C" void op1f_mixer_ext(int speed, void* state) asm("op1f_mixer_ext");
 extern "C" void op1f_mixer_ext(int speed, void* state) {
+    if (&op1f_tapetrain_block != 0) op1f_tapetrain_block();
     if (ext_count) {
         u32 track_of[EXT_TRACKS];                                      // the active tracks, in job order
         u32 count = 0;
