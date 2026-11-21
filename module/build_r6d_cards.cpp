@@ -637,6 +637,9 @@ extern "C" void op1f_keeps_frame() OP1F_NAMED("op1f_keeps_frame");
 // that ask for it, and their packs told, once a frame behind the values' unit and before the frame functions. Weak:
 // away, nothing of it is done.
 extern "C" void __attribute__((weak)) op1f_tapes_frame() OP1F_NAMED("op1f_tapes_frame");
+// R8 (base 32): the options (module/build_r8_options.cpp): the file read, the page put up and painted, `changed` told;
+// before any frame function. Weak: away, nothing of options is done.
+extern "C" void __attribute__((weak)) op1f_options_frame() OP1F_NAMED("op1f_options_frame");
 
 // R5: the effects unit's (base 28's effects unit): its frame work, once a frame on the display thread behind the
 // values' unit's and before the frame functions; and whether an effect's page stands in for a screen now. Weak: away,
@@ -1131,6 +1134,7 @@ static OP1F_APART void said_asks(const Op1fCard* card) {
         if (six && (kind == (u32)OP1F_ASK_STAGE || kind == (u32)OP1F_ASK_MEMORY || kind == (u32)OP1F_ASK_PLACES)) continue;   // R4
         if (seven && kind == (u32)OP1F_ASK_KEEPS) continue;                         // R4b
         if (seven && kind == 9u) continue;                                          // R7: the files per tape (OP1F_ASK_TAPES), the tapes unit's
+        if (six && kind == 10u) continue;                                           // R8: the options (OP1F_ASK_OPTIONS), the options unit's
         if (kind == (u32)OP1F_ASK_EFFECT && level_8(card)) continue;               // R5
         if (kind == (u32)OP1F_ASK_ENGINE && level_9(card)) continue;               // R6
         if (unknown == 0) first = kind;
@@ -2909,6 +2913,7 @@ extern "C" void op1f_cards_frame() {
     op1f_stages_frame();
     op1f_keeps_frame();                                     // R4b: the values' unit's, before any frame function
     if (&op1f_tapes_frame != 0) op1f_tapes_frame();         // R7: the files per tape, before any frame function
+    if (&op1f_options_frame != 0) op1f_options_frame();     // R8: the options, before any frame function
     if (&op1f_effects_frame != 0) op1f_effects_frame();     // R5: the effects unit's, behind the values' unit's and the memory unit's
     if (&op1f_engines_frame != 0) op1f_engines_frame();     // R6: the engines unit's, behind the effects unit's
     said_passed();                                          // R4: the pictures a card of level 6 carries and a screen was not served

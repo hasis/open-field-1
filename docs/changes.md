@@ -4,7 +4,7 @@ Every place where open-field changes OS 1.7.3+0 of the OP-1 Field, and nothing e
 
 It holds addresses and our own words. It quotes no instruction of the firmware and gives none of its bytes. For each place the profile keeps a checksum of the firmware's own bytes there, so that the loader can tell the place before it changes it; a unit with another firmware is left as it is.
 
-There are 165 places. 2 of them are changed in the firmware file, by the builder, on the owner's own computer. The others are changed in the running firmware, in memory, at every start: 171 changes in 8 tables. A place that two packs can use is listed under each.
+There are 166 places. 2 of them are changed in the firmware file, by the builder, on the owner's own computer. The others are changed in the running firmware, in memory, at every start: 172 changes in 8 tables. A place that two packs can use is listed under each.
 
 ## In the firmware file, by the builder
 
@@ -27,7 +27,7 @@ The loader's own three changes: the loader is our small piece inside the firmwar
 | `0x8fcafc0a` | a call | `op1f_base_populate_stub` | In the function that builds the disk mode's folder tree: the call that makes the last of the firmware's own folders, with the step behind it. | A call to our stub, which makes the firmware's folder as before, then the folder `packs` with the pack files in it, then the folders a pack has of its own. |
 | `0x8c0b43e4` | a call | `op1f_base_text_stub` | In the start-up, where the version text is drawn on the start screen: the load of the frame buffer's address. | A call to our stub, which does the load and puts words behind the version text: open-field and the release base.pack offers, or that the unit starts as stock. |
 
-### The base, `base.pack` (53)
+### The base, `base.pack` (54)
 
 The pack `base`, the file base.pack: the shared pack every other pack relies on. Every unit with open-field needs it. Its last five changes hand keys, knobs and a screen to a pack's page (level 2).
 
@@ -86,6 +86,7 @@ The pack `base`, the file base.pack: the shared pack every other pack relies on.
 | `0x8c0b1936` | a call | `op1f_gfx_frame_hook` | In the display thread's frame loop: the call that writes the frame buffer out of the cache before it is shown. | A call to our frame hook, which does our own work of a frame and then makes the firmware's call. |
 | `0x8d4fb908` | a jump, with a trampoline of 8 bytes | `op1f_tapes_clone` | The entry of the firmware's tape clone: the source's and the copy's tape index, a progress function, and a fourth word whose slot in the caller's frame it writes. | A jump to ours (base 31), which lets the firmware copy the tape through a trampoline and then notes the copy; at its next frame the base copies the source's files of the folders asked for per tape to the copy's. |
 | `0x8d4fcb38` | a jump, with a trampoline of 8 bytes | `op1f_tapes_delete` | The entry of the firmware's tape delete: the tape's index. Called from the tape list and from the disk mode. | A jump to ours (base 31), which notes the delete and lets the firmware delete the tape through a trampoline; at its next frame the base removes the tape's files of the folders asked for per tape. |
+| `0x8c0d57a8` | a jump, with a trampoline of 8 bytes | `op1f_options_add` | The entry of the function the settings controller adds a row of the settings list with: the controller, the row's controller. Called six times at the start, before the first frame. | A jump to ours (base 32), which lets the firmware add each of its settings rows through a trampoline and, behind the sixth, adds the row "packs" that opens the base's page of the packs' options. |
 
 ### `8 tracks` (71)
 

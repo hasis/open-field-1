@@ -428,6 +428,13 @@
    "name": "The entry of the firmware's tape delete: the tape's index. Called from the tape list and from the disk mode."
   },
   {
+   "address": "0x8c0d57a8",
+   "length": 8,
+   "sum": "0xf5f3b463",
+   "group": "base",
+   "name": "The entry of the function the settings controller adds a row of the settings list with: the controller, the row's controller. Called six times at the start, before the first frame."
+  },
+  {
    "address": "0x8fc22eb0",
    "length": 8,
    "sum": "0x4a79151e",
@@ -1596,6 +1603,14 @@
      "room": "op1f_tapes_delete_room",
      "copies": 8,
      "does": "A jump to ours (base 31), which notes the delete and lets the firmware delete the tape through a trampoline; at its next frame the base removes the tape's files of the folders asked for per tape."
+    },
+    {
+     "address": "0x8c0d57a8",
+     "form": "jump",
+     "target": "op1f_options_add",
+     "room": "op1f_options_add_room",
+     "copies": 8,
+     "does": "A jump to ours (base 32), which lets the firmware add each of its settings rows through a trampoline and, behind the sixth, adds the row \"packs\" that opens the base's page of the packs' options."
     }
    ]
   },

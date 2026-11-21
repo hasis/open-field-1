@@ -1,8 +1,8 @@
 {
   "about": "base.pack, the shared pack every other pack relies on, which the install page puts on the unit with the new firmware file. The page downloads the file beside this one and refuses it unless its size and SHA-256 are these. tools/build_all.py holds the file to the build and to packs/built.json, and this file to the file.",
   "file": "base.pack",
-  "bytes": 294573,
-  "sha256": "262129fa502a4bfcac41d36973cddd9de13f8328379ab98d92b662c79260459b",
-  "version": 31,
-  "release": "0.12h"
+  "bytes": 306421,
+  "sha256": "fcd9451c4658714751ed71a657a662d1a975ffcc68e9b306a8c12c4dff66972d",
+  "version": 32,
+  "release": "0.12i"
 }

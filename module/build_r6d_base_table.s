@@ -63,6 +63,7 @@ op1f_boot_table:
     .long 0x00000012, 0x8c0b1936, op1f_gfx_frame_hook, 0x712953dc, 0    /* A call to our frame hook, which does our own work of a frame and then makes the firmware's call. */
     .long 0x00080014, 0x8d4fb908, op1f_tapes_clone, 0xddcdf09e, op1f_tapes_clone_room    /* A jump to ours (base 31), which lets the firmware copy the tape through a trampoline and then notes the copy; at its next frame the base copies the source's files of the folders asked for per tape to the copy's. */
     .long 0x00080014, 0x8d4fcb38, op1f_tapes_delete, 0x633bba4b, op1f_tapes_delete_room    /* A jump to ours (base 31), which notes the delete and lets the firmware delete the tape through a trampoline; at its next frame the base removes the tape's files of the folders asked for per tape. */
+    .long 0x00080014, 0x8c0d57a8, op1f_options_add, 0xf5f3b463, op1f_options_add_room    /* A jump to ours (base 32), which lets the firmware add each of its settings rows through a trampoline and, behind the sixth, adds the row "packs" that opens the base's page of the packs' options. */
 .size op1f_boot_table, .-op1f_boot_table
 .global op1f_boot_table_end
 .type op1f_boot_table_end, STT_OBJECT
