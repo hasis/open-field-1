@@ -217,6 +217,24 @@ extern "C" int op1f_ext_mix_toggle_mute(int track) {
     return 1;
 }
 
+// Exported (recipe "exports", 8 tracks 11) for other packs: the mute of track 4..7 (tracks 5-8), read and set
+// quietly (no flash, no log; the strip and the audio follow as for the mute key). get: 1 muted, 0 not, -1 not a
+// track of this pack. set: 1 done, 0 not a track of this pack. Other packs import these two names as optional.
+extern "C" int op1f_ext_mute_get(int track) asm("op1f_ext_mute_get");
+extern "C" int op1f_ext_mute_get(int track) {
+    int j = ext_index(track);
+    return j < 0 ? -1 : ext_muted[j] != 0;
+}
+extern "C" int op1f_ext_mute_set(int track, int on) asm("op1f_ext_mute_set");
+extern "C" int op1f_ext_mute_set(int track, int on) {
+    int j = ext_index(track);
+    if (j < 0) return 0;
+    ext_muted[j] = (unsigned char)(on != 0);
+    op1f_ext_params[2 * EXT_TRACKS + j] = on ? 0 : UNIT;
+    ++op1f_ext_mix_changes;
+    return 1;
+}
+
 // Build D: stock's MIDI mixer handler (0x8f00de30; the channel in the status byte's low nibble, type 7 volume,
 // 10 pan, 9 mute, the value 0..127) returns at 0x8f00f96c for a channel of 4 or more; the trampoline
 // op1f_midi_bound (build_d_clip.s) sends channels 4-5 here. Stock's law through the same ROM routines:
