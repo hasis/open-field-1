@@ -257,6 +257,7 @@
 #include "build_i_lfo4.h"
 #include "build_i_patch.h"
 #include "build_q_quiet.h"
+#include "op1f_wagon_art.h"                                 // fx train 18: a pack's effect's picture of its wagon
 #include "build_r5_card.h"                                  // R5: level 8's list and runs beside levels 1 to 7's words (build_r1_card.h's, at their places)
 
 typedef unsigned int u32;
@@ -3648,6 +3649,24 @@ extern "C" void op1f_chain_racks(int host, Op1fChainRacks* out) {
         out->away[k] = name && !rack_find(name);
     }
     if ((int)st.frames < st.flash_until[host] && rk.refused_name[host][0]) out->refused = rk.refused_name[host];
+}
+
+// fx train 18: the picture the pack's effect a wagon of the slot on the screen carries offers for itself on the train
+// (module/op1f_wagon_art.h: its ask's table 184 bytes, the picture's address at +180), held to the header's limits; 0
+// for none, for a pack away, a wagon of the unit's own or a picture out of the limits (the wagon is then drawn as the
+// effect it rides). The display thread.
+extern "C" const Op1fWagonArt* op1f_chain_rack_art(int host, int knob) asm("op1f_chain_rack_art");
+extern "C" const Op1fWagonArt* op1f_chain_rack_art(int host, int knob) {
+    if ((host != 0 && host != 1) || knob < 0 || knob >= WAGONS) return 0;
+    u32 slot = gui_slot(host);
+    if (wagons[host][slot][knob].type < 0) return 0;
+    const Op1fRackEntry* e = rack_find(cargo_name(host, slot, knob));
+    if (e == 0 || e->effect->head.bytes < (u32)OP1F_EFFECT_WAGON_BYTES) return 0;
+    const Op1fWagonArt* a = *(const Op1fWagonArt* const*)((const char*)e->effect + OP1F_WAGON_ART_AT);
+    if (a == 0 || a->bytes < (u32)OP1F_WAGON_ART_BYTES || a->width == 0 || a->width > OP1F_WAGON_ART_WIDE || a->height == 0 ||
+        a->height > OP1F_WAGON_ART_TALL || a->count < 2 || a->count > 256 || a->colours == 0 || a->pixels == 0 ||
+        a->x < -8 || a->x > 72 || a->y < 80 || a->y > 144) return 0;
+    return a;
 }
 
 // R5: the name of value `index` (0 to 3) of the pack's effect a wagon of the slot on the screen carries, for the LFO
