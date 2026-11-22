@@ -1,7 +1,7 @@
 {
   "about": "Tape tracks 5 to 8: recording, playback, mixing, editing, undo, the disk mode's track files, the screens for eight tracks; and tapes whose files the original firmware still reads. Needs the base (base.pack) and nothing else; works together with the sidechain when that pack is there.",
   "name": "8 tracks",
-  "version": 11,
+  "version": 12,
   "interface": 2,
   "build": "build_r4c_8_tracks",
   "sources": [
@@ -58,7 +58,10 @@
   "exports": [
     "op1f_ext_mute_get",
     "op1f_ext_mute_set",
+    "op1f_ext_params",
     "op1f_ext_records",
+    "op1f_ext_vu",
+    "op1f_mixer_page",
     "op1f_sums_ours"
   ],
   "pictures": [
