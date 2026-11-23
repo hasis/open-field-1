@@ -1,4 +1,9 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// Base 33: the frame's `popup` has OP1F_POPUP_TOP while the base's top page is asked for or up (op1f_top_open to the
+// frame top_frame takes it off), so that a pack painting over its own page under 77, which the top page covers while
+// the frame's `page` still names that pack, stands back: snowtrain's page hid the door's install question. The power
+// popup is bit 0, OP1F_POPUP_POWER, as before; the base's own quiet line asks that bit alone.
+//
 // Base 30 (R6d), the base pack: the cards of base 29's second build (base 29's cards unit, which stays as it
 // was) with one thing changed, for every pack alike:
 //
@@ -2936,7 +2941,7 @@ extern "C" void op1f_cards_frame() {
     now.mode = RD32(CURRENT_MODE);
     now.screen = RD32(CURRENT_SCREEN);
     now.shift = STOCK_SHIFT() != 0 ? 1u : 0u;
-    now.popup = RD8(POWER_POPUP_SHOWN) != 0 ? 1u : 0u;
+    now.popup = (RD8(POWER_POPUP_SHOWN) != 0 ? (u32)OP1F_POPUP_POWER : 0u) | (top.wanted || top.shown ? (u32)OP1F_POPUP_TOP : 0u);   // base 33: the top page told to every pack
     page_frame(now.frame, now.mode);
     stand_frame(now.frame, now.mode, stands, &standing);    // R3: the stand-in placed, kept or closed
     away_frame(now.frame, now.mode);                        // R4c: the page set aside back where 77 is free, or closed
@@ -2975,7 +2980,7 @@ extern "C" void op1f_cards_frame() {
     }
     pages.canvas = 0;                                       // R1
     popups_frame(&now, page);                               // R4c: the unit's own popups over a pack's page, after every frame function
-    int why = quiet_popup(&state.quiet, now.popup != 0);    // the lines once more before the unit is off
+    int why = quiet_popup(&state.quiet, (now.popup & (u32)OP1F_POPUP_POWER) != 0);   // the lines once more before the unit is off
     int period = --state.countdown <= 0;                    // a countdown, not a modulo: nothing is divided
     if (!period && !why) return;
     if (period) {

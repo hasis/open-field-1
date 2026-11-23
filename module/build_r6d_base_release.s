@@ -7,6 +7,6 @@
 .global op1f_release
 .type op1f_release, STT_OBJECT
 op1f_release:
-    .ascii "0.12i"
+    .ascii "0.12j"
     .fill 11, 1, 0
 .size op1f_release, .-op1f_release
