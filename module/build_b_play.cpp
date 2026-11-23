@@ -343,6 +343,14 @@ extern "C" void __attribute__((weak)) op1f_tapetrain_block() asm("op1f_tapetrain
 // 64 left then 64 right words a track, handed over before the stock mixer; the pack adds what its trains change. Weak.
 extern "C" void __attribute__((weak)) op1f_tapetrain_ext_block(i32* out) asm("op1f_tapetrain_ext_block");
 static i32 ext_share[EXT_TRACKS][2 * BLOCK_SAMPLES];
+// The pack `pitchlock` (8 tracks 12): while it holds the tape in its recorded key it hands tracks 5-8's 64 pairs of this
+// block (left, right; from the same cache slots, before the strip's gains), and this unit plays those in place of its
+// own filter's output. Asked once every block, the tape's cache holding eight tracks or not (`mapped` 0 then). It
+// answers 0: not locked, everything below is as it was before 8 tracks 12, bit for bit; 1: locked; 2 / 3: this block
+// crossfades the filter's output into / out of the handed pairs. out[t] 0: track 5 + t is silent. Weak: without the pack
+// (the name's address 0) nothing changes.
+extern "C" int __attribute__((weak)) op1f_pitchlock_ext(int (*mapped)(u32 track, u32 logical), const i32** out) asm("op1f_pitchlock_ext");
+static void ext_locked_block(int lock, const i32* const* lock_out, int speed, const u32* track_of, u32 count, i32 gain_step[EXT_TRACKS][4], int shares);
 static u32 ext_share_used;                                             // bit t: track t's share holds an earlier block's samples
 extern "C" void op1f_mixer_ext(int speed, void* state) asm("op1f_mixer_ext");
 extern "C" void op1f_mixer_ext(int speed, void* state) {
@@ -353,6 +361,8 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
             if (ext_share_used & (1u << t)) for (u32 i = 0; i < 2 * BLOCK_SAMPLES; ++i) ext_share[t][i] = 0;
         ext_share_used = 0;
     }
+    const i32* lock_out[EXT_TRACKS] = { 0, 0, 0, 0 };
+    const int lock = &op1f_pitchlock_ext != 0 ? op1f_pitchlock_ext(op1f_cache_tracks >= ALL_TRACKS ? op1f_ext_chunk_mapped : 0, lock_out) : 0;
     if (ext_count) {
         u32 track_of[EXT_TRACKS];                                      // the active tracks, in job order
         u32 count = 0;
@@ -368,7 +378,8 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
             ext_gain_targets(t, target);
             for (u32 k = 0; k < 4; ++k) gain_step[t][k] = (target[k] - ext_gain[t][k]) >> 6;
         }
-        if (count == 0) {                                              // B1b: silent extension tracks cost nothing
+        if (lock) ext_locked_block(lock, lock_out, speed, track_of, count, gain_step, shares);   // 8 tracks 12: pitchlock's pairs
+        else if (count == 0) {                                         // B1b: silent extension tracks cost nothing
             for (u32 i = 0; i < BLOCK_SAMPLES; ++i)                    // but the ramps keep moving, as on the window's edges
                 for (u32 t = 0; t < EXT_TRACKS; ++t)
                     for (u32 k = 0; k < 4; ++k) ext_gain[t][k] += gain_step[t][k];
@@ -438,4 +449,82 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
     }
     if (shares) op1f_tapetrain_ext_block(ext_share[0]);
     STOCK_MIXER(speed, state);
+}
+
+// 8 tracks 12: the block while the pack `pitchlock` holds the key (lock 1), or enters (2) / leaves (3) the lock. The
+// same strip, level, peaks, shares and sums as the loop above; what differs is where a track's pair comes from: the
+// handed pairs (lock 1), or the filter's output crossfaded with them over the block (2: into them, 3: out of them).
+static void ext_locked_block(int lock, const i32* const* lock_out, int speed, const u32* track_of, u32 count, i32 gain_step[EXT_TRACKS][4], int shares) {
+    int fir_index[EXT_TRACKS];
+    for (u32 t = 0; t < EXT_TRACKS; ++t) fir_index[t] = -1;
+    for (u32 k = 0; k < count; ++k) fir_index[track_of[k]] = (int)k;
+    i32 rel64 = POSITION64 - (op1f_ext_play_w0 << 6);
+    u32 phase = (u32)rel64 << 16;
+    i32 increment = (speed + (speed < 0 ? 31 : 0)) >> 5;
+    u32 pair = LEVEL_PAIR;
+    i16 level = (i16)(pair & 0xffff);
+    i16 delta = (i16)(sat16((i32)(i16)(pair >> 16) - (i32)level) >> 6);
+    u32 peak[EXT_TRACKS];
+    for (u32 t = 0; t < EXT_TRACKS; ++t) peak[t] = 0;
+    fir_job.count = count;
+    int active = 0;
+    for (u32 i = 0; i < BLOCK_SAMPLES; ++i) {
+        phase += (u32)increment;
+        u32 n = phase >> 22;
+        u32 fraction = (phase >> 16) & 63;
+        i32 gain = (i32)level << 16;
+        i32 sum_left = 0, sum_right = 0;
+        int filtered = 0;
+        if (lock != 1 && count && n >= HISTORY && n + HISTORY <= ext_count) {   // the crossfade's blocks still filter
+            fir_job.offset_bytes = (n - HISTORY) * FRAME_BYTES;
+            fir_job.coefficient = (const i32*)(COEFFICIENTS_END - 4 * fraction);
+            op1f_fir_ext(&fir_job);
+            filtered = 1;
+        }
+        const i32 into = lock == 1 ? 0x7fffffff : lock == 2 ? (i32)(i << 25) : 0x7fffffff - (i32)(i << 25);   // the handed pairs' weight
+        for (u32 t = 0; t < EXT_TRACKS; ++t) {
+            const i32* handed = lock_out[t];
+            if (!handed && fir_index[t] < 0) continue;                 // silent both ways
+            i32 left = 0, right = 0;
+            if (filtered && fir_index[t] >= 0) { left = fir_job.out[2 * fir_index[t]]; right = fir_job.out[2 * fir_index[t] + 1]; }
+            if (lock == 1) { left = handed ? handed[2 * i] : 0; right = handed ? handed[2 * i + 1] : 0; }
+            else {
+                const i32 away = 0x7fffffff - into;
+                left = add_s(mult_t(left, away), mult_t(handed ? handed[2 * i] : 0, into));
+                right = add_s(mult_t(right, away), mult_t(handed ? handed[2 * i + 1] : 0, into));
+            }
+            i32* gm = ext_gain[t];
+            i32 out_left = add_s(mult_t(gm[0], left), mult_t(gm[1], right));
+            i32 out_right = add_s(mult_t(gm[2], right), mult_t(gm[3], left));
+            u32 magnitude = (u32)(out_left < 0 ? -out_left : out_left);
+            u32 magnitude_right = (u32)(out_right < 0 ? -out_right : out_right);
+            if (magnitude_right > magnitude) magnitude = magnitude_right;
+            if (magnitude > peak[t]) peak[t] = magnitude;
+            i32 share_left = mult_t(gain, out_left), share_right = mult_t(gain, out_right);
+            if (shares) { ext_share[t][i] = share_left; ext_share[t][BLOCK_SAMPLES + i] = share_right; }
+            sum_left = add_s(sum_left, share_left);
+            sum_right = add_s(sum_right, share_right);
+        }
+        for (u32 t = 0; t < EXT_TRACKS; ++t) {
+            i32* gm = ext_gain[t];
+            gm[0] += gain_step[t][0];
+            gm[1] += gain_step[t][1];
+            gm[2] += gain_step[t][2];
+            gm[3] += gain_step[t][3];
+        }
+        if (sum_left | sum_right) {
+            active = 1;
+            SUM_LEFT[i] = add_s(SUM_LEFT[i], sum_left);
+            SUM_RIGHT[i] = add_s(SUM_RIGHT[i], sum_right);
+        }
+        level = sat16((i32)level + delta);
+    }
+    for (u32 t = 0; t < EXT_TRACKS; ++t) {
+        u32 vu = peak[t] >> 16;
+        if (vu > op1f_ext_vu[t]) op1f_ext_vu[t] = (u16)vu;
+        if (shares && (lock_out[t] || fir_index[t] >= 0)) ext_share_used |= 1u << t;
+    }
+    ++op1f_ext_play_blocks;
+    op1f_ext_play_tracks += count;
+    if (active) ++op1f_ext_play_active;
 }
