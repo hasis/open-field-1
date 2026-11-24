@@ -8,6 +8,7 @@
     "mixer": "mixer",
     "looks": "screens and looks",
     "tools": "tools",
+    "synths": "synth engines",
     "examples": "examples",
     "library": "library"
   },
@@ -469,6 +470,50 @@
       "needs": [],
       "folders": [{"name": "cherd", "place": "cherd"}],
       "picture": {"path": "packs/cherd/picture.png"}
+    },
+    {
+      "id": "lilith",
+      "author": "hasis",
+      "status": "listed",
+      "categories": ["synths"],
+      "description": "lilith: a mono virtual-analog bass engine in the synth's engine list, a ladder filter, an animated face and ten sounds.",
+      "repository": "https://github.com/hasis/field-packs-releases",
+      "path": "packs/lilith.pack",
+      "follow": "main",
+      "version": 14,
+      "firmware": "1.7.3",
+      "needs": [],
+      "folders": [],
+      "picture": {"path": "packs/lilith/picture.png"}
+    },
+    {
+      "id": "clarinet",
+      "author": "hasis",
+      "status": "listed",
+      "categories": ["synths"],
+      "description": "A clarinet synth engine in the engine list: a reed and bore model, an animated face and four sounds. Long notes breathe, slurs change holes.",
+      "repository": "https://github.com/hasis/field-packs-releases",
+      "path": "packs/clarinet.pack",
+      "follow": "main",
+      "version": 12,
+      "firmware": "1.7.3",
+      "needs": [],
+      "folders": [],
+      "picture": {"path": "packs/clarinet/picture.png"}
+    },
+    {
+      "id": "synthbus",
+      "author": "hasis",
+      "status": "listed",
+      "categories": ["synths"],
+      "description": "synthbus: plays lilith, the clarinet and TUNE's MONITOR before the T3 effect and fx train, as TE's own engines. No page.",
+      "repository": "https://github.com/hasis/field-packs-releases",
+      "path": "packs/synthbus.pack",
+      "follow": "main",
+      "version": 1,
+      "firmware": "1.7.3",
+      "needs": [],
+      "folders": []
     }
   ]
 }
