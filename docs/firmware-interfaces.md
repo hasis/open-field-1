@@ -115,8 +115,8 @@ Each of these is called by the files named. The type is what our code hands over
 
 | Address | The call | Bound in |
 | --- | --- | --- |
-| `0x8c051f88` | `int rename(const char* from, const char* to)` | `build_r2_folders.cpp`, `build_r4c_door.cpp`, `build_r6d_engines.cpp` |
-| `0x8c052054` | `int is_folder(const char* path)` | `build_r2_folders.cpp`, `build_r4c_door.cpp`, `build_r6d_engines.cpp` |
+| `0x8c051f88` | `int rename(const char* from, const char* to)` | `build_r2_folders.cpp`, `build_r4c_door.cpp`, `build_r6d_engines.cpp`, `build_r7_tapes.cpp` |
+| `0x8c052054` | `int is_folder(const char* path)` | `build_r2_folders.cpp`, `build_r4c_door.cpp`, `build_r6d_engines.cpp`, `build_r7_tapes.cpp` |
 | `0x8c053a50` | `void assert(const char* message)` | `build_m4_loader.cpp` |
 | `0x8c0567f0` | `u32 kb_request(void* link, u32 type, const void* payload, u32 bytes, void* answer, u32 timeout_ms)` | `build_m4_loader.cpp` |
 | `0x8c0828e0` | `int json_read_raw(void* a, void* path, void* value, int flag)` | `build_r6b_keeps.cpp` |
@@ -162,8 +162,8 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8fcacea0` | `void* root_child(void* behaviour, const char* name)` | `build_m1_loader_disk.cpp`, `build_r2_disk.cpp` |
 | `0x8fcaeb10` | `void* make_folder(void* parent, const char* name)` | `build_m1_loader_disk.cpp`, `build_r2_folders.cpp` |
 | `0x8fcaed68` | `void* add_file(void* folder, const char* name)` | `build_m1_loader_disk.cpp`, `build_r2_folders.cpp` |
-| `0x8fcba8ac` | `void close(int handle)` | `build_r2_folders.cpp`, `build_r4c_door.cpp`, `build_r6d_engines.cpp`, `build_r8_options.cpp` |
-| `0x8fcba8c0` | `int write(const void* data, u32 size, u32 count, int handle)` | `build_r2_folders.cpp`, `build_r4c_door.cpp`, `build_r6d_engines.cpp` |
-| `0x8fcba954` | `int read(void* buffer, u32 size, u32 count, int handle)` | `build_r2_folders.cpp`, `build_r6d_engines.cpp`, `build_r8_options.cpp` |
-| `0x8fcba988` | `int open(const char* path, const char* mode)` | `build_r2_folders.cpp`, `build_r4c_door.cpp`, `build_r6d_engines.cpp`, `build_r8_options.cpp` |
+| `0x8fcba8ac` | `void close(int handle)` | `build_r2_folders.cpp`, `build_r4c_door.cpp`, `build_r6d_engines.cpp`, `build_r7_tapes.cpp` and 1 more |
+| `0x8fcba8c0` | `int write(const void* data, u32 size, u32 count, int handle)` | `build_r2_folders.cpp`, `build_r4c_door.cpp`, `build_r6d_engines.cpp`, `build_r7_tapes.cpp` |
+| `0x8fcba954` | `int read(void* buffer, u32 size, u32 count, int handle)` | `build_r2_folders.cpp`, `build_r6d_engines.cpp`, `build_r7_tapes.cpp`, `build_r8_options.cpp` |
+| `0x8fcba988` | `int open(const char* path, const char* mode)` | `build_r2_folders.cpp`, `build_r4c_door.cpp`, `build_r6d_engines.cpp`, `build_r7_tapes.cpp` and 1 more |
 | `0x8fcbabb8` | `void fs_file_ctor(void* obj, const char* path)` | `build_m1_loader_disk.cpp`, `build_r2_folders.cpp` |
