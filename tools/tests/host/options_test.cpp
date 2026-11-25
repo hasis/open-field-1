@@ -185,6 +185,22 @@ int main() {
     assert(op1f_option(&VU, 4) == 7 && told[told_count - 1][0] == 4 && told[told_count - 1][1] == 7);
     frame(3000);
     assert(has("vu/look=ANDY\n") || mock_disk["user/pf/.options"].find("vu/look=ANDY") != std::string::npos);
+    // vu 31: an option taken out again (overlay, parked): the option of words moves back a place, its word kept; the
+    // removed option's line is not read for anything else
+    mock_disk["user/pf/.options"] = "vu/EQ knobs=0\nvu/classic=2\nvu/punch keys=1\nvu/overlay=1\nvu/look=ANDY\n";
+    VU_OPTIONS.count = 3;
+    option(&VU_OPTIONS.options[0], "EQ knobs", 0, 2, 1, 0);
+    option(&VU_OPTIONS.options[1], "classic", 1, 3, 0, STYLE);
+    option(&VU_OPTIONS.options[2], "punch keys", 0, 2, 0, 0);
+    words(&VU_OPTIONS.options[3], "look", 0, even(look_n<0>, look_n<1>, look_n<2>, look_n<3>));
+    memset(&VU_OPTIONS.options[4], 0, sizeof VU_OPTIONS.options[4]);
+    options_restart(); told_count = 0;
+    looks = { "OFF" };
+    frame(10);
+    assert(op1f_option(&VU, 0) == 0 && op1f_option(&VU, 1) == 2 && op1f_option(&VU, 2) == 1 && op1f_option(&VU, 3) == 0 && op1f_option(&VU, 4) < 0);
+    looks = { "OFF", "SPECTRUM", "SUNDOWN", "CLASSIC", "LCD", "CONSOLE", "BELLA", "ANDY", "VU" };
+    frame(20);
+    assert(op1f_option(&VU, 3) == 7 && told[told_count - 1][0] == 3 && told[told_count - 1][1] == 7);
     puts("options host test: ok");
     return 0;
 #endif
