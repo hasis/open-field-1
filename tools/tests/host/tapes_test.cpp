@@ -1,4 +1,4 @@
-// Host test of the base's files per tape (module/build_r7_tapes.cpp, base 39): the unit's tape copy and delete carried
+// Host test of the base's files per tape (module/build_r7_tapes.cpp, base 39): the unit's tape copy and a tape made anew carried
 // into the folder a card's ask of kind OP1F_ASK_TAPES names, and the ask's `changed` told.
 // The card header holds the sizes of four-byte addresses, so it is built for a 32-bit target: emscripten and node,
 //   em++ -std=c++11 -DOP1F_HOST -I module -I tools/tests/host tools/tests/host/tapes_test.cpp -o <out>.js && node <out>.js
@@ -59,7 +59,11 @@ int main() {
     op1f_tapes_frame();
     assert(told_count == 1);                                                        // nothing new
 
-    mock_disk_open = 1; op1f_tapes_note(DELETE, 0, 0);                              // a delete from the computer: waits
+    mock_mounted = 2; op1f_tapes_made();                                            // the copy loaded (flag 1): no delete
+    op1f_tapes_frame();
+    assert(told_count == 1 && mock_disk.count("user/pf/markers/tape3.txt"));
+
+    mock_disk_open = 1; mock_mounted = 0; op1f_tapes_made();                        // tape 1 made anew in the disk mode: waits
     op1f_tapes_frame();
     assert(told_count == 1 && mock_disk.count("user/pf/markers/tape1.txt"));
     mock_disk_open = 0;
@@ -68,12 +72,20 @@ int main() {
     assert(!mock_disk.count("user/pf/markers/tape1.txt") && !mock_disk.count("user/pf/markers/tape1.mtk") && !mock_disk.count("user/pf/trains/tape1.txt"));
     assert(mock_disk["user/pf/markers/tape10.txt"] == "ten" && mock_disk.count("user/pf/markers/tape3.txt") && mock_disk.count("user/pf/songs/tape1.txt"));
 
+    mock_disk["user/pf/markers/tape3.old"] = "stale";                             // tape 3 made anew later (the copy long carried)
+    mock_mounted = 2; op1f_tapes_made();
+    op1f_tapes_frame();
+    assert(told_count == 3 && told[2][0] == OP1F_TAPES_DELETED && told[2][1] == 3 && !mock_disk.count("user/pf/markers/tape3.old"));
+    mock_mounted = -1; op1f_tapes_made();                                           // no tape mounted: nothing noted
+    op1f_tapes_frame();
+    assert(told_count == 3);
+
     op1f_tapes_note(CLONE, 9, 1);                                                   // out of range: not noted
     op1f_tapes_frame();
-    assert(told_count == 2);
+    assert(told_count == 3);
     told_count = 0;
     for (int i = 0; i < 20; ++i) op1f_tapes_note(DELETE, 4, 4);                     // more than the ring: 4 passed over
     op1f_tapes_frame();
-    assert(carried == noted && noted == 22 && told_count == RING);
+    assert(carried == noted && noted == 23 && told_count == RING);
     puts("tapes host test: ok");
 }

@@ -12,6 +12,8 @@
 static std::map<std::string, std::string> mock_disk;   // a file's path -> its bytes
 static std::set<std::string> mock_dirs;                // a folder's path, without the slash behind
 static unsigned mock_disk_open;                        // the disk mode's word
+static int mock_mounted = -1;                          // the mounted tape, 0 to 7, -1 for none
+static int mock_mounted_tape() { return mock_mounted; }
 static int mock_lines;
 static bool mock_verbose = getenv("VERBOSE") != 0;
 
@@ -78,4 +80,5 @@ static int mock_rename(const char* from, const char* to) {
 #define STOCK_WRITE mock_write
 #define STOCK_CLOSE mock_close
 #define STOCK_RENAME mock_rename
+#define STOCK_MOUNTED_TAPE mock_mounted_tape
 #define RD32(a) ((void)(a), mock_disk_open)

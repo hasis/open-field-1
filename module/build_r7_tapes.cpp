@@ -6,22 +6,27 @@
 // one of its folders, whose files named tape<N>.<anything> (N the tape's number, 1 to 8) the base keeps with the unit's
 // tapes, and a function told when it did. This unit
 //
-//   notes the unit's copy and delete of a tape: two entries of the base's table (profile group "base") put a jump at
-//     the entry of the firmware's tape clone 0x8d4fb908 (the source's and the copy's index, a progress function, and a
-//     fourth word whose slot in the caller's frame it writes) and of its tape delete 0x8d4fcb38 (the index; called from
-//     the tape list and from the disk mode). Ours run the firmware's function through its trampoline (the clone first,
-//     then the note; the note first, then the delete) and only note the event in a ring, on whatever thread called:
-//     the tape list's key thread, or the USB device's for a delete from the computer. No line, no file there. 8 tracks'
-//     copy of tracks 5 to 8 retargets the tape list's call of the clone (0x8c0d84ae), not its entry: both stand;
+//   notes the unit's copy of a tape: one entry of the base's table (profile group "base") puts a jump at the entry of
+//     the firmware's tape clone 0x8d4fb908 (the source's and the copy's index, a progress function, and a fourth word
+//     whose slot in the caller's frame it writes). Ours runs the clone through its trampoline, then only notes the
+//     event in a ring, on the tape list's key thread. No line, no file there. 8 tracks' copy of tracks 5 to 8 retargets
+//     the tape list's call of the clone (0x8c0d84ae), not its entry: both stand;
+//   notes a tape made anew (T3 in the tape list, on a slot a delete emptied, or a unit's first tape) without a place
+//     of its own: the values unit's tape load, which the firmware hands the flag 1 for a tape made anew and for a copy,
+//     calls op1f_tapes_made(); at the frame the mounted tape (0x8fc219a8) is that tape, and unless it is the copy the
+//     clone just noted, a DELETE of it is noted: its files go, as a delete's did. Base 39's first form had a second
+//     place at the firmware's tape delete; 65 places were one more than the door of bases 33 to 36 reads of a base
+//     (64), and it refused every pack sorting before base.pack, Faust's 8 tracks, beside such a base. 64 now;
 //   carries what was noted at its frame work (op1f_tapes_frame, from the cards unit, on the display thread, behind the
 //     values' unit and before any frame function), never while the disk mode is open (the events wait for it to
-//     close): for each card in use with such an ask, in the list's order, a copy copies every tape<src>.<rest> of the
+//     close; a delete from the computer is carried when a tape is next made on that slot): for each card in use with such an ask, in the list's order, a copy copies every tape<src>.<rest> of the
 //     folder to tape<dst>.<rest> (through tmp/op1f_tape.part and a rename, as a write lands, so a file is whole or not
 //     there) and removes a tape<dst>.<rest> the source has not; a delete removes every tape<N>.<rest>. Names that are
 //     not tape<1..8>.<rest>, and folders inside, are left alone. Then the ask's `changed` is called, outside any frame
 //     function. One line a folder an event.
 //
-// The firmware's calls are the folders unit's (module/build_r2_folders.cpp says how each was read): the size
+// The firmware's calls are the folders unit's, and the mounted tape 0x8fc219a8 (-1 for none, else 0 to 7; tape train
+// and markers read it the same way) (module/build_r2_folders.cpp says how each was read): the size
 // 0x8c051f9c, the removal 0x8fcbefb4, createFolderRecursive 0x8c05206c, 0x8c052054 (a folder), the listing 0x8c051e28,
 // 0x8c0a4bd0 (an entry's name at +11), 0x8c0a57d4, open 0x8fcba988, read 0x8fcba954, write 0x8fcba8c0, close
 // 0x8fcba8ac, rename 0x8c051f88, the log 0x8c053a20, and the word [0x84d25bcc], not 0 while the disk mode is open. A
@@ -47,6 +52,7 @@ typedef int (*ReadFn)(void* buffer, u32 size, u32 count, int handle);
 typedef int (*WriteFn)(const void* data, u32 size, u32 count, int handle);
 typedef void (*CloseFn)(int handle);
 typedef int (*RenameFn)(const char* from, const char* to);
+typedef int (*MountedTapeFn)();
 
 #ifdef OP1F_HOST
 #include "mock_tapes_r7.h"
@@ -65,6 +71,7 @@ typedef int (*RenameFn)(const char* from, const char* to);
 #define STOCK_WRITE ((WriteFn)0x8fcba8c0u)
 #define STOCK_CLOSE ((CloseFn)0x8fcba8acu)
 #define STOCK_RENAME ((RenameFn)0x8c051f88u)
+#define STOCK_MOUNTED_TAPE ((MountedTapeFn)0x8fc219a8u)
 #define RD32(a) (*(volatile u32*)(a))
 #define BARRIER() asm volatile("" : : : "memory")
 #endif
@@ -92,9 +99,12 @@ static u32 carried;                                    // the display thread's: 
 static char names[NAMES][NAME];                        // the display thread's: one folder's names
 static u8 chunk[CHUNK];                                // the display thread's: a copy's bytes on their way
 static u32 temporary_made;
+static volatile u32 made;                              // tapes made anew (or copies) loaded, from the values unit
+static u32 made_seen;                                  // the display thread's
+static volatile u32 clone_to;                          // the copy's index + 1 the clone noted, until a tape made is it
 
-// From the hooks. ponytail: the two writers are not locked against each other; a copy and a delete from the disk mode
-// never meet (the tape list is not on the screen while the disk mode is open).
+// From the clone (the key thread) and the frame (a tape made). ponytail: the two writers are not locked against each
+// other; the frame notes a tape made in the frame after its load, and a copy needs another key press after that.
 static void note(u32 kind, int src, int dst) {
     if ((u32)src >= (u32)TAPES || (u32)dst >= (u32)TAPES) return;
     Event* e = &events[noted & (RING - 1)];
@@ -106,30 +116,30 @@ static void note(u32 kind, int src, int dst) {
 }
 
 #ifndef OP1F_HOST
-// The rooms (zeroed data): the eight bytes each jump of the table displaced, copied there by the loader with a jump
+// The room (zeroed data): the eight bytes the jump of the table displaced, copied there by the loader with a jump
 // back behind them. The clone writes its fourth argument's slot in the caller's frame, so ours calls it with four.
 typedef int (*CloneFn)(int src, int dst, void* progress, u32 fourth);
-typedef int (*DeleteFn)(int index);
 extern "C" u32 op1f_tapes_clone_room[4] OP1F_NAMED("op1f_tapes_clone_room");
-extern "C" u32 op1f_tapes_delete_room[4] OP1F_NAMED("op1f_tapes_delete_room");
 u32 op1f_tapes_clone_room[4];
-u32 op1f_tapes_delete_room[4];
 
 extern "C" int op1f_tapes_clone(int src, int dst, void* progress, u32 fourth) OP1F_NAMED("op1f_tapes_clone");
 extern "C" int op1f_tapes_clone(int src, int dst, void* progress, u32 fourth) {
     int answer = ((CloneFn)(void*)op1f_tapes_clone_room)(src, dst, progress, fourth);
+    clone_to = (u32)dst + 1u;
     note(CLONE, src, dst);
     return answer;
 }
-
-extern "C" int op1f_tapes_delete(int index) OP1F_NAMED("op1f_tapes_delete");
-extern "C" int op1f_tapes_delete(int index) {
-    note(DELETE, index, index);
-    return ((DeleteFn)(void*)op1f_tapes_delete_room)(index);
-}
 #else
-static void op1f_tapes_note(u32 kind, int src, int dst) { note(kind, src, dst); }   // the test's way in
+static void op1f_tapes_note(u32 kind, int src, int dst) {   // the test's way in
+    if (kind == CLONE) clone_to = (u32)dst + 1u;
+    note(kind, src, dst);
+}
 #endif
+
+// From the values unit's tape load with the firmware's flag set (module/build_r6b_keeps.cpp tape_take), on the
+// thread that loaded the tape: a tape made anew or a copy is mounted.
+extern "C" void op1f_tapes_made() OP1F_NAMED("op1f_tapes_made");
+extern "C" void op1f_tapes_made() { made = made + 1; }
 
 static int same(const char* a, const char* b) {
     while (*a && *a == *b) { ++a; ++b; }
@@ -232,8 +242,15 @@ static const Op1fTapes* ask_of(const Op1fCard* card) {
 // every card's folder, and its `changed` told.
 extern "C" void op1f_tapes_frame() OP1F_NAMED("op1f_tapes_frame");
 extern "C" void op1f_tapes_frame() {
+    if (RD32(DISK_OPEN) != 0) return;
+    if (made != made_seen) {                           // ponytail: one look a frame; two tapes made between frames, the last
+        made_seen = made;                              // one's files go. A copy whose load is not flagged keeps clone_to
+        int mounted = STOCK_MOUNTED_TAPE();            // until the next tape made: that one's files then stay once.
+        if (clone_to != 0 && clone_to == (u32)mounted + 1u) clone_to = 0;
+        else note(DELETE, mounted, mounted);
+    }
     u32 now = noted;
-    if (now == carried || RD32(DISK_OPEN) != 0) return;
+    if (now == carried) return;
     if (now - carried > (u32)RING) {
         STOCK_LOG(1, LOG_FILE, 4, "tapes: %u tape event(s) passed over: more than the base holds between two frames", now - carried - (u32)RING);
         carried = now - (u32)RING;

@@ -423,7 +423,7 @@ The base's lines tell how a pack fares on a unit. Each line of a log begins with
 | `op1f_memory` | `memory:` | Level 6: the working memory given, or refused |
 | `op1f_options` | `options:` | Level 6, from base 32: the packs with settings, how many values were read from the file, where each pack's settings show, a pack whose category was full, each write of the file, a pack's own settings page opened |
 | `op1f_keeps` | `keeps:` | Level 7: the values kept in the unit's files, written and read |
-| `op1f_tapes` | `tapes:` | Base 39: the files of a pack's folder carried along with a tape's copy or delete ([level 7](level-7.md#files-per-tape-base-39)) |
+| `op1f_tapes` | `tapes:` | Base 39: the files of a pack's folder carried along with a tape's copy, removed when a tape is made anew ([level 7](level-7.md#files-per-tape-base-39)) |
 | `op1f_effects` | `effect:` | Level 8: the packs' effects in the unit's lists, which place plays which, their memory and their period |
 | `op1f_lfos` | `lfo:` | Base 35: the packs' LFO layers in the unit's lists, which place rides which ([layers](layers.md#the-lines-the-base-writes)) |
 | `op1f_engines` | `engine:` | Level 9: the packs' engines in the unit's list, which sound plays which, their memory, their period, their sounds and the unit's count of user sounds |
