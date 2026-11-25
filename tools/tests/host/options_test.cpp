@@ -163,6 +163,28 @@ int main() {
     // more than the base reads: at most 32 words asked for
     looks.assign(40, "W"); looks[0] = "OFF"; asked = 0;
     calling = 4; assert(op1f_option_set(&VU, 2, 31) == 0 && op1f_option_set(&VU, 2, 32) == OP1F_BAD_NAME); calling = 0;
+    // vu 28 / vu 29: options put before the option of words, and the others reordered, in a pack's next version: the
+    // word is kept by its name, wherever the option of words stands now (vu/look=ANDY restored at its new place)
+    calling = 0;
+    mock_disk["user/pf/.options"] = "vu/EQ knobs=0\nvu/classic=2\nvu/look=ANDY\n";
+    VU_OPTIONS.count = 4;
+    option(&VU_OPTIONS.options[0], "classic", 1, 3, 0, STYLE);                 // reordered
+    option(&VU_OPTIONS.options[1], "EQ knobs", 0, 2, 1, 0);
+    option(&VU_OPTIONS.options[2], "punch keys", 0, 2, 0, 0);                  // new, before the word
+    option(&VU_OPTIONS.options[3], "overlay", 0, 2, 0, 0);                     // new, before the word
+    words(&VU_OPTIONS.options[4], "look", 0, even(look_n<0>, look_n<1>, look_n<2>, look_n<3>));
+    options_restart(); told_count = 0;
+    looks = { "OFF" };
+    frame(10);
+    assert(op1f_option(&VU, 0) == 2 && op1f_option(&VU, 1) == 0 && op1f_option(&VU, 2) == 0 && op1f_option(&VU, 3) == 0 && op1f_option(&VU, 4) == 0);
+    looks = { "OFF", "SPECTRUM", "BELLA", "ANDY" };                             // part of the looks, then the rest, a frame apart
+    frame(20);
+    assert(op1f_option(&VU, 4) == 3);
+    looks = { "OFF", "SPECTRUM", "SUNDOWN", "CLASSIC", "LCD", "CONSOLE", "BELLA", "ANDY", "VU" };
+    frame(30); frame(40);
+    assert(op1f_option(&VU, 4) == 7 && told[told_count - 1][0] == 4 && told[told_count - 1][1] == 7);
+    frame(3000);
+    assert(has("vu/look=ANDY\n") || mock_disk["user/pf/.options"].find("vu/look=ANDY") != std::string::npos);
     puts("options host test: ok");
     return 0;
 #endif
