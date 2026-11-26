@@ -187,6 +187,12 @@ def asks_option_words(data):
         return False
     return any(kind == OPTIONS_KIND and any(o[1] == pack_build.OPTION_WORDS for o in ask[4].get("options", ()))
                for kind, _size, _what, ask, _wrong in pack_build.ask_tables(data) if ask)
+def asks_tapes(data):
+    """Whether the file's card asks for files per tape (an ask of kind OP1F_ASK_TAPES, base 46h), on a card of level 7 or later."""
+    card = pack_build.card_in(data)
+    if card is None or card["level"] < 7:
+        return False
+    return any(kind == pack_build.TAPES for kind, _size, _what, _ask, _wrong in pack_build.ask_tables(data))
 
 
 # What a card may ask that a base serves only from one of its versions on, with no new level: (what, that version, how
@@ -197,6 +203,7 @@ BASE_SINCE = (
     ("places that give way", 31, gives_way),
     ("options", 32, asks_options),
     ("options of words", 44, asks_option_words),
+    ("files per tape", 47, asks_tapes),           # hasis: base 46h (version 47); no released base has it
 )
 
 
