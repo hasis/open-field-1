@@ -219,6 +219,7 @@ The firmware keeps the tape's settings as one JSON document, read from the tape'
 | `0x8d4f2b80` | `void* tape_root(void)` | The tape's document: a JSON value at a fixed place, the same every call. The unit stops when the document is null. | Not the audio thread. Ours: the firmware's background worker, the key thread, the main task. |
 | `0x8d4f24dc` | `int tape_set(int db, const char* key, const void* value)` | Sets a member of one of the firmware's documents to a copy of `value`, under the documents' lock, and marks that document changed. `db` picks the document: 2 is the tape's, the one `tape_root` gives. `key` is the member's name. It waits for the lock as long as it takes, so it waits while a tape's file is read or written. Gives back 1. | Not the audio thread. Ours: the firmware's background worker, in the tape's save. |
 | `0x8c0c1dd0` | `void* tape_saver(void)` | The tape's saver: an object of the firmware's, made at the first call and the same at every call after. Hand it to `notify` to have the tape saved. | Ours: the display thread. |
+| `0x8fc219a8` | `int mounted_tape(void)` | The number of the mounted tape, 0 to 7, or -1 when none is. Read after a tape's load has returned, it is the tape just loaded. | Ours: the display thread. |
 | `0x8fca1ed2` | `void notify(void* saver)` | Marks a saver to save and wakes the background worker, which then saves. It does not wait. | Ours: the display thread. |
 
 ## The disk mode

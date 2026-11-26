@@ -54,7 +54,7 @@ python -I tools/pack_build.py card --recipe examples/wink/recipe.json --out <the
 | 4 | [Page enhancements](level-4.md): stacked pages, blank paintable canvas, 2D drawing primitives, aligned/measured text, file deletion, key state queries, event thread info, and the `asks` array | 64 bytes | `op1f_level_4` |
 | 5 | [Custom sequencer](level-5.md) in the stock sequencer list, plus note monitoring | 64 bytes | `op1f_level_5` |
 | 6 | [Audio stages](level-6.md), working memory, and named stock picture overrides; from base 31, overrides that [yield](level-6.md#giving-way-base-31) to other packs; from base 32, pack [settings](level-6.md#settings-base-32) in the system menu | 64 bytes | `op1f_level_6` |
-| 7 | [Persisted values](level-7.md) stored in stock tape and sound files | 64 bytes | `op1f_level_7` |
+| 7 | [Persisted values](level-7.md) stored in stock tape and sound files; from base 46h (hasis), [files per tape](level-7.md#files-per-tape-base-46h) | 64 bytes | `op1f_level_7` |
 | 8 | [Custom effects](level-8.md) in stock instrument and master effect lists, plus a shared effect registry usable by other packs | 64 bytes | `op1f_level_8` |
 | 9 | [Custom synth engines](level-9.md) in the stock engine list, with bundled presets in the sound browser | 64 bytes | `op1f_level_9` |
 | 10 | [Modulated parameter values](level-10.md) including LFO movement, for UI rendering | 64 bytes | `op1f_level_10` |
@@ -660,6 +660,7 @@ Base log lines report pack loading, runtime behavior, and performance. Each line
 | `op1f_memory` | `memory:` | Level 6: working memory allocations granted or refused |
 | `op1f_options` | `options:` | Level 6 (base 32+): packs with settings, values loaded, menu placement, full categories, settings file writes, and custom settings page opens |
 | `op1f_keeps` | `keeps:` | Level 7: persisted parameters written to and read from stock files |
+| `op1f_tapes` | `tapes:` | Base 46h: the files of a pack's folder carried along with a tape's copy, removed when a tape is made anew ([level 7](level-7.md#files-per-tape-base-46h)) |
 | `op1f_effects` | `effect:` | Level 8: registered effects, active slot assignments, memory usage, and execution timing |
 | `op1f_lfos` | `lfo:` | Base 35: registered LFO layers and active slot assignments ([layers](layers.md#the-lines-the-base-writes)) |
 | `op1f_engines` | `engine:` | Level 9: registered synth engines, active sounds, memory usage, timing, bundled presets, and user sound count |
