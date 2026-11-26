@@ -40,6 +40,7 @@
     "module/build_r17_restore.cpp",
     "module/build_r6d_popups.s",
     "module/build_r6b_keeps.cpp",
+    "module/build_r7_tapes.cpp",
     "module/build_r4_keeps.s",
     "module/build_r6b_keeps.s",
     "module/build_r4c_door.cpp",
@@ -141,7 +142,8 @@
     "op1f_hosted_1",
     "op1f_wave_1",
     "op1f_note_on_at",
-    "op1f_note_at_1"
+    "op1f_note_at_1",
+    "op1f_tapes_1"
   ],
   "pictures": [
     {
