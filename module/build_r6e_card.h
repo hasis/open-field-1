@@ -2237,6 +2237,53 @@ enum { OP1F_KEEP_HOSTED = 16 };
 // The mark of a base that carries out hosted pages (a constant 1): a host that calls the three helpers above names it,
 // so that a base before 44 leaves it out. An effect that declares wagons needs no mark.
 extern "C" const unsigned op1f_hosted_1 OP1F_NAMED("op1f_hosted_1");
+// Base 46h (hasis, on top of base 46), seqhost: sequencers hosted by a sequencer. Up to here every word is the earlier bases';
+// this part only adds behind it, and a pack built for base 46 or earlier is not touched by it.
+//
+// A pack may play another pack's sequencer inside its own: a train of note cars whose car is that sequencer, say. It
+// never calls the other's table itself: it asks the base, which calls the guest as it calls a chosen sequencer and
+// hands the notes the guest begins and ends to the host's sink in place of the instrument. The guest runs as it was
+// built, from its own pack, and knows nothing of it: its op1f_note_on and op1f_note_off answer what the sink answers.
+//
+//   op1f_seq_other   the other packs' sequencers, one by one: their tables (the name is the head's `name`)
+//   op1f_guest_tick, op1f_guest_key, op1f_guest_run   one call of the guest's `tick`, `key` or `run`, its notes to the
+//                    sink. Only from inside the host's own `tick`, `key`, `run`, `octave` or input function, so the
+//                    threads are the host's: a host that runs its cars from one of them at a time (a flag, or a queue
+//                    its `key` fills and its `tick` empties) calls its guests from one thread at a time too
+//   the sink         called inside the guest's call, as if from the host's own: the notes it plays on with the host's
+//                    op1f_note_on are the host's, in the host's list, ended by the base when the host's sequencer stops.
+//                    The guest's own notes are in no list of the base's: the host keeps what it was handed, and after the
+//                    guest's run(STOP) ends what the guest left sounding
+//   one at a time    a guest is in one hosted call at a time, and never while it is the chosen sequencer of the synth or
+//                    the drum: a second call meanwhile is refused with OP1F_BUSY. A sequencer is never ticked twice
+//
+// The guest's `octave` and `playing` are not called, nor its page shown: the host shows its own. A guest's
+// op1f_note_bend and op1f_seq_restart answer 0. The guest's ticks, keys and notes are said in its own line of the
+// period, as when it is chosen. A base before 46h has none of these names: a host imports them as optional and plays
+// no guest where their address is 0.
+
+// What the sink is handed: `what` OP1F_NOTE_BEGINS or OP1F_NOTE_ENDS, the note 0 to 127, its velocity 1 to 127 (0 for
+// an end) and the guest's flags (OP1F_NOTE_NO_MIDI). It answers as op1f_note_on and op1f_note_off would: 1 handed on,
+// 0 not (a note the host has already sounding from this guest, an end of one it has not). `context` is the host's own,
+// as it handed it to the call.
+typedef int (*Op1fNoteSink)(void* context, unsigned what, unsigned note, unsigned velocity, unsigned flags);
+
+// The table of the `which`th sequencer of the other packs, from 0 in the order of the unit's list, the caller's own left
+// out; 0 past the last, for a card not in use, and before the packs' sequencers are registered (the unit's first read
+// of its list, before the first frame). The table stays where it is while the unit runs. From any thread.
+extern "C" const Op1fSequencer* op1f_seq_other(const Op1fCard* card, unsigned which) OP1F_NAMED("op1f_seq_other");
+
+// One call of a guest's `tick` (handed `now`, whose `host` says the instrument), `key` (handed `event`) or `run` (handed
+// `host` and `how`), its notes to `sink`. Answers what the guest's `key` answered for a down (1 taken, 0 not: then the
+// host plays the key on itself and no up comes to the guest, as with a chosen sequencer), 0 for the other two and for
+// a guest without that function; or less than 0, and the guest is not called:
+//   OP1F_BAD_NAME  `guest` is no table op1f_seq_other answers this card; no sink; a host above 1, or the drum for a
+//                  sequencer for the synth only; no `now` or `event`
+//   OP1F_NOT_NOW   not from inside this card's own tick, key, run, octave or input function
+//   OP1F_BUSY      the guest is the chosen sequencer of the synth or the drum, or in another hosted call now
+extern "C" int op1f_guest_tick(const Op1fCard* card, const Op1fSequencer* guest, const Op1fTick* now, Op1fNoteSink sink, void* context) OP1F_NAMED("op1f_guest_tick");
+extern "C" int op1f_guest_key(const Op1fCard* card, const Op1fSequencer* guest, const Op1fKey* event, Op1fNoteSink sink, void* context) OP1F_NAMED("op1f_guest_key");
+extern "C" int op1f_guest_run(const Op1fCard* card, const Op1fSequencer* guest, unsigned host, unsigned how, Op1fNoteSink sink, void* context) OP1F_NAMED("op1f_guest_run");
 
 // Base 47: an LFO layer's wave (2026-11-27). Up to here every word is the earlier bases' (base 44's hosted
 // pages last); this part only adds behind it, and an LFO layer without a wave is base 35's. No new level or kind of ask:
