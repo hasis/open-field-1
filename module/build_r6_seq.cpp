@@ -1,4 +1,9 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// Base 46h (hasis): sequencers hosted by a sequencer (module/build_r6e_card.h, "Base 46h ... seqhost: sequencers hosted by a sequencer"). A pack plays another's
+// sequencer through op1f_guest_tick / _key / _run, found with op1f_seq_other; the guest's op1f_note_on and
+// op1f_note_off inside such a call go to the host's sink ("sequencers hosted by a pack" below). Nothing else changes:
+// with no hosted call running, every note call is what it was.
+//
 // Step R6, the base pack 29: the sequencers of the packs (level 5), and the catalog's read and write for the effects
 // of level 8 and the engines of level 9. A sibling of base 28's sequencer unit, which stays as it was: its
 // stubs are still module/build_r3_seq.s, and everything of it is here as it was, and the two places of the catalog
@@ -940,6 +945,119 @@ extern "C" void* op1f_seq_controller() {
     return &controller;
 }
 
+// ---------------------------------------------------------------- sequencers hosted by a pack (base 46h)
+
+// A pack may play another pack's sequencer inside its own (seqtrain's car of another sequencer): it finds the table
+// with op1f_seq_other and calls it through op1f_guest_tick, op1f_guest_key and op1f_guest_run, never by itself. While
+// such a call runs, the guest's op1f_note_on and op1f_note_off do not reach the instrument: they are handed to the
+// host's sink, and what the sink answers is what the guest is answered. The sink is called as if from the host's own
+// tick, key or run (a record of the host's around it), so that the notes it plays on, by its own op1f_note_on, are the
+// host's: in the host's list, ended by the base when the host's sequencer stops. The guest's notes are in no list of
+// the base's: the host keeps what it was handed and ends it itself after the guest's run(STOP).
+//
+// A guest is in one hosted call at a time (`busy`, taken in one masked instant): a second call while one runs, on
+// another thread or from inside the sink, is refused with OP1F_BUSY, and so is every call while the guest is the
+// chosen sequencer of the synth or the drum itself: a sequencer is played by one at a time, never ticked twice.
+// Nothing is kept between two calls but the period's counts, which the guest's line says as its own.
+typedef int (*Op1fNoteSink)(void* context, unsigned what, unsigned note, unsigned velocity, unsigned flags);
+enum { HOST_BUSY = -9 };                                // OP1F_BUSY (module/build_r6e_card.h)
+enum { HOSTING_REACH = 8192 };                          // as the cards unit's CALLING_REACH: a call on this stack stands within it
+
+struct Hosting { u32 busy, host_slot, kind, sp; Op1fNoteSink sink; void* context; };
+static Hosting hosting[SEQ_MOST];
+
+static int registered_table(const Op1fSequencer* q) {
+    u32 count = op1f_seq_registered;
+    for (u32 n = 0; n < count; ++n)
+        if (q && reg[n].table == q) return (int)n;
+    return -1;
+}
+
+// The sequencers of the other packs: the table of the `which`th registered (from 0, in the list's order), the
+// caller's own left out; 0 past the last, and before the registration (the catalog's first read). From any thread.
+extern "C" const Op1fSequencer* op1f_seq_other(const Op1fCard* card, unsigned which) OP1F_NAMED("op1f_seq_other");
+extern "C" const Op1fSequencer* op1f_seq_other(const Op1fCard* card, unsigned which) {
+    int slot = slot_of(card);
+    if (slot < 0) return 0;
+    u32 count = op1f_seq_registered;
+    for (u32 n = 0; n < count; ++n) {
+        if (reg[n].slot == (u32)slot) continue;
+        if (which-- == 0) return reg[n].table;
+    }
+    return 0;
+}
+
+// The guest whose hosted call stands around the caller on this stack, when the caller is that guest's card: its
+// registration, else -1.
+static int hosted(const Op1fCard* card) {
+    int slot = slot_of(card);
+    if (slot < 0) return -1;
+    u32 here = (u32)&slot, count = op1f_seq_registered;
+    for (u32 n = 0; n < count; ++n) {
+        const Hosting* h = &hosting[n];
+        if (h->busy && reg[n].slot == (u32)slot && h->sp >= here && h->sp - here < (u32)HOSTING_REACH && op1f_cards_inside(card)) return (int)n;
+    }
+    return -1;
+}
+
+// A guest's note handed to its host's sink, the host's record around it.
+static int to_sink(int n, u32 what, u32 note, u32 velocity, u32 flags) {
+    const Hosting* h = &hosting[n];
+    Op1fCallKept kept;
+    op1f_cards_call_in(h->kind, h->host_slot, &kept);
+    int answer = h->sink(h->context, what, note, velocity, flags);
+    op1f_cards_call_out(h->kind, &kept);
+    ++counts[n][what == (u32)OP1F_NOTE_BEGINS ? C_ONS : C_OFFS];
+    return answer ? 1 : 0;
+}
+
+// One hosted call: checked, the guest taken, its function called under a record of its own, the guest given back.
+static int guest_call(const Op1fCard* card, const Op1fSequencer* guest, u32 kind, u32 host, const void* event, u32 how,
+                      Op1fNoteSink sink, void* context) {
+    int slot = slot_of(card), n = registered_table(guest);
+    if (slot < 0 || n < 0 || reg[n].slot == (u32)slot || !sink || host > 1u || !serves((u32)n, host) || (kind != (u32)OP1F_CALL_RUN && !event))
+        return OP1F_BAD_NAME;
+    if (!op1f_cards_inside(card)) return OP1F_NOT_NOW;
+    u32 type = (u32)(TYPE_FIRST + n);
+    if (type_of_host(0) == type || type_of_host(1) == type) return HOST_BUSY;
+    Hosting* h = &hosting[n];
+    u32 here = 0, mask;
+    MASK_OFF(mask);
+    int taken = h->busy == 0;
+    if (taken) { h->busy = 1; h->host_slot = (u32)slot; h->kind = kind; h->sp = (u32)&here; h->sink = sink; h->context = context; }
+    MASK_ON(mask);
+    if (!taken) return HOST_BUSY;
+    Op1fCallKept kept;
+    op1f_cards_call_in(kind, reg[n].slot, &kept);
+    int answer = 0;
+    if (kind == (u32)OP1F_CALL_TICK) {
+        if (guest->tick) guest->tick((const Op1fTick*)event);
+        ++counts[n][C_TICKS];
+    } else if (kind == (u32)OP1F_CALL_KEY) {
+        if (guest->key) answer = guest->key((const Op1fKey*)event) ? 1 : 0;
+        ++counts[n][C_KEYS];
+        if (answer) ++counts[n][C_TAKEN];
+    } else if (guest->run) {
+        guest->run(host, how);
+    }
+    op1f_cards_call_out(kind, &kept);
+    h->busy = 0;
+    return answer;
+}
+
+extern "C" int op1f_guest_tick(const Op1fCard* card, const Op1fSequencer* guest, const Op1fTick* now, Op1fNoteSink sink, void* context) OP1F_NAMED("op1f_guest_tick");
+extern "C" int op1f_guest_tick(const Op1fCard* card, const Op1fSequencer* guest, const Op1fTick* now, Op1fNoteSink sink, void* context) {
+    return guest_call(card, guest, OP1F_CALL_TICK, now ? now->host : 2u, now, 0, sink, context);
+}
+extern "C" int op1f_guest_key(const Op1fCard* card, const Op1fSequencer* guest, const Op1fKey* event, Op1fNoteSink sink, void* context) OP1F_NAMED("op1f_guest_key");
+extern "C" int op1f_guest_key(const Op1fCard* card, const Op1fSequencer* guest, const Op1fKey* event, Op1fNoteSink sink, void* context) {
+    return guest_call(card, guest, OP1F_CALL_KEY, event ? event->host : 2u, event, 0, sink, context);
+}
+extern "C" int op1f_guest_run(const Op1fCard* card, const Op1fSequencer* guest, unsigned host, unsigned how, Op1fNoteSink sink, void* context) OP1F_NAMED("op1f_guest_run");
+extern "C" int op1f_guest_run(const Op1fCard* card, const Op1fSequencer* guest, unsigned host, unsigned how, Op1fNoteSink sink, void* context) {
+    return guest_call(card, guest, OP1F_CALL_RUN, host, 0, how, sink, context);
+}
+
 // ---------------------------------------------------------------- notes out, for a pack
 
 // The registration of the card's whose sequencer is chosen for the instrument the unit is on, when a note may be
@@ -960,6 +1078,8 @@ static int playing_for(const Op1fCard* card, u32* host) {
 
 extern "C" int op1f_note_on(const Op1fCard* card, unsigned note, unsigned velocity, unsigned flags) {
     if (note > 127u || velocity == 0 || velocity > 127u) return 0;
+    int guest = hosted(card);                                                      // base 46h: a hosted sequencer's note goes to its host
+    if (guest >= 0) return to_sink(guest, OP1F_NOTE_BEGINS, note, velocity, flags);
     u32 host;
     int n = playing_for(card, &host);
     if (n < 0) return 0;
@@ -993,6 +1113,8 @@ extern "C" int op1f_note_on(const Op1fCard* card, unsigned note, unsigned veloci
 
 extern "C" int op1f_note_off(const Op1fCard* card, unsigned note, unsigned flags) {
     if (note > 127u) return 0;
+    int guest = hosted(card);                                                      // base 46h
+    if (guest >= 0) return to_sink(guest, OP1F_NOTE_ENDS, note, 0, flags);
     u32 host;
     int n = playing_for(card, &host);
     if (n < 0) return 0;
@@ -1038,6 +1160,7 @@ extern "C" u32 op1f_seq_pitch(u32 note, int cents) {
 
 extern "C" int op1f_note_bend(const Op1fCard* card, unsigned note, int cents) {
     if (note > 127u) return 0;
+    if (hosted(card) >= 0) return 0;                                               // base 46h: a hosted sequencer bends nothing
     u32 host;
     if (playing_for(card, &host) < 0) return 0;
     // The bend is asked on the synth only: the instrument word first, then the synth's list of this pack's notes.
@@ -1049,6 +1172,7 @@ extern "C" int op1f_note_bend(const Op1fCard* card, unsigned note, int cents) {
 }
 
 extern "C" int op1f_seq_restart(const Op1fCard* card) {
+    if (hosted(card) >= 0) return 0;                                               // base 46h: nor sets the clock back
     u32 host;
     if (playing_for(card, &host) < 0) return 0;
     if (!STOCK_RESTART_ALLOWED()) return 0;
