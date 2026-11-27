@@ -222,7 +222,7 @@ paint_centred(canvas, middle, NAME_Y, effect->params[i].name, LIGHT_GREY, NAME_S
 
 To run a registered effect inside your own audio processing:
 
-1. **Prepare the instance in a hosted slot** from your frame function: call `op1f_rack_ready(card, which, id)`, where `which` is `0` to `7` (your own slot index, such as a chain link or mixer lane). On the first call, the base allocates working memory (or recycles an unused buffer) and invokes `reset`, returning `OP1F_NOT_NOW` until ready—keep calling on subsequent frames until it returns `0`. Polling `op1f_rack_ready` every frame with the same effect ID costs only a few comparisons. It returns `OP1F_TOO_LARGE` or `OP1F_FAILED` if memory allocation fails (with a log message), and `OP1F_NOT_HERE` if the effect was disabled at that slot for exceeding its cycle budget. Switching that slot to another effect and back—or stopping requests and runs for a few frames before requesting it again—re-enables it.
+1. **Prepare the instance in a hosted slot** from your frame function: call `op1f_rack_ready(card, which, id)`, where `which` is `0` to `7` (your own slot index, such as a chain link or mixer lane); `0` to `39` on a base with the mark `op1f_rack_places` ([more places](#more-places-of-your-own-base-46h)). On the first call, the base allocates working memory (or recycles an unused buffer) and invokes `reset`, returning `OP1F_NOT_NOW` until ready—keep calling on subsequent frames until it returns `0`. Polling `op1f_rack_ready` every frame with the same effect ID costs only a few comparisons. It returns `OP1F_TOO_LARGE` or `OP1F_FAILED` if memory allocation fails (with a log message), and `OP1F_NOT_HERE` if the effect was disabled at that slot for exceeding its cycle budget. Switching that slot to another effect and back—or stopping requests and runs for a few frames before requesting it again—re-enables it.
 2. **Execute it** from your audio callback (such as a level 6 stage's `process`): call `op1f_rack_run(card, which, &run)`. The base invokes the effect's `process` on your buffers with `place = OP1F_PLACE_HOSTED + which` and that slot's working memory. It returns `0` if the effect ran, or an error code leaving your buffers untouched. It never logs or blocks.
 
 An `Op1fRackRun` holds `bytes` (36), `id`, `form`, `frames` (64), `left`, `right`, `values`, `on`, and `fresh`:
@@ -258,6 +258,17 @@ Three details to keep in mind:
 - **Your stage is timed including the hosted effect.** Include the costliest effect your stage might run in its declared cycle budget. The hosted effect is also checked independently against its own declared cost at your slot; if it exceeds its budget, it is disabled there and `op1f_rack_run` returns `OP1F_NOT_HERE` until you select another effect there (or stop requesting it for a few frames) and re-select it.
 - **Provide standard audio block invariants.** Apart from `place`, the hosted effect cannot distinguish your slot from a patch slot. Pass 64 frames of Q1.31 audio and parameter values within their ranges.
 - **Instance reuse and limits.** Each hosted slot retains working memory for the last effect it ran; switching to a different effect prepares a fresh instance. Once an instance goes unused across all packs for two frames, the base recycles it for the next request—preferring requests for the same effect, zeroing its memory at 256 KiB per frame (returning `OP1F_NOT_NOW` meanwhile), and calling `reset`, just like a new allocation. Stepping a slot through the effect list therefore does not exhaust memory. The base maintains at most 64 hosted instances across all packs combined; once all 64 exist, a new request reuses a spare instance with no memory or one whose buffer is large enough, or returns `OP1F_FAILED` with a log message if none fits.
+
+### More places of your own (base 46h)
+
+Eight hosted slots are a chain or two. A pack with a chain on every tape track needs more, so a base with the mark `op1f_rack_places` gives each pack 40: `which` 0 to 39, and the effect is handed the place `OP1F_PLACE_HOSTED + which`, 32 to 71. Everything else is as above, and the 64 hosted instances are still for all packs together: 40 slots are room to number them, not 40 effects more.
+
+An earlier base answers `OP1F_BAD_NAME` for `which` 8 and above. Read the count from the mark, imported as optional, and offer only what the base your pack runs on gives:
+
+```c++
+extern "C" const unsigned op1f_rack_places OP1F_NAMED("op1f_rack_places") __attribute__((weak));
+unsigned places = &op1f_rack_places ? op1f_rack_places : OP1F_RACK_PLACES;   // 40, or 8 under an earlier base
+```
 
 **`fx train` is a host pack.** With `fx train` installed, your effect also appears on train wagons in the same alphabetical order as the built-in list. From version 18 onward, it is excluded from the lamp wagon (which holds the patch's own effect), and tapping a wagon holding your effect opens nothing. A wagon holding your effect renders the art of the stock effect it rides on with your effect's name in the built-in font. If your pack is removed, the wagon stays on the train silently, preserves its name, and resumes playing once your pack is reinstalled.
 
@@ -332,7 +343,7 @@ Places are formatted as `synth 1`–`synth 8`, `drum 1`–`drum 8`, and `the mas
 | Stack | 1 KiB per `process` call, including callees |
 | Working memory | Up to 8 MiB per instance, allocated from the level 6 pool within its limits ([level 6](level-6.md#limits-in-one-place)) |
 | Built-in slots running concurrently | 2: the active patch and the master bus (in addition to hosted slots) |
-| Hosted slots per host pack | 8 (`which` 0 to 7) |
+| Hosted slots per host pack | 8 (`which` 0 to 7); 40 on a base with the mark `op1f_rack_places` |
 
 ## How `ping` works
 
