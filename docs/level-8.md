@@ -220,7 +220,7 @@ The list `op1f_rack_list` answers is the base's, the same from the first frame t
 
 To run one inside your own sound work:
 
-1. **Make it ready at a place of your own**, from your frame function: `op1f_rack_ready(card, which, id)`, with `which` 0 to 7, your own numbering (a link of a chain, a lane). The first time, the base takes the effect's working memory for that place, or hands it one no place uses any more, and calls its `reset`. Meanwhile it answers `OP1F_NOT_NOW`, so ask again at the next frame. It answers 0 when the effect is ready. Asking again every frame with the same effect costs a few comparisons. It answers `OP1F_TOO_LARGE` or `OP1F_FAILED` when the memory was refused (with a line), and `OP1F_NOT_HERE` when the effect was switched off at your place for its cost. Ask for another effect there and then for this one again, or stop asking for it and running it for a few frames (your place held something else) and ask again, and it gets another go.
+1. **Make it ready at a place of your own**, from your frame function: `op1f_rack_ready(card, which, id)`, with `which` 0 to 7, your own numbering (a link of a chain, a lane); 0 to 39 on a base with the mark `op1f_rack_places` ([more places](#more-places-of-your-own)). The first time, the base takes the effect's working memory for that place, or hands it one no place uses any more, and calls its `reset`. Meanwhile it answers `OP1F_NOT_NOW`, so ask again at the next frame. It answers 0 when the effect is ready. Asking again every frame with the same effect costs a few comparisons. It answers `OP1F_TOO_LARGE` or `OP1F_FAILED` when the memory was refused (with a line), and `OP1F_NOT_HERE` when the effect was switched off at your place for its cost. Ask for another effect there and then for this one again, or stop asking for it and running it for a few frames (your place held something else) and ask again, and it gets another go.
 2. **Run it** from your own sound work, a stage's `process` for instance: `op1f_rack_run(card, which, &run)`. The effect's `process` is called on your buffers with `place` `OP1F_PLACE_HOSTED + which` and your place's memory. It answers 0 when it ran, else a code and your buffers untouched. It writes no line and waits for nothing.
 
 An `Op1fRackRun` holds `bytes` (36), `id`, `form`, `frames` (64), `left` and `right`, `values`, `on` and `fresh`:
@@ -256,6 +256,17 @@ Three things to keep in mind:
 - **Your own stage is timed with the effect inside it.** Declare your stage's cost with the costliest effect it may run counted in. The effect is also held to its own declared cost at your place. When it goes over, it's switched off there, and `op1f_rack_run` answers `OP1F_NOT_HERE`, until you pick it at that place again after another effect, or after a few frames of not asking for it.
 - **The effect can't tell your place from a sound's** but by `place`. Hand it what the unit would: 64 frames, Q1.31, its values inside their ranges.
 - **Each of your places keeps its own memory for the effect it last ran there.** Put another effect at that place and the base readies it afresh. Once no place of any pack has run an effect there for two frames, the base hands that run to the next place that asks: one of the same effect first, its memory cleared to 0 again over the frames, a quarter of a megabyte a frame, with `OP1F_NOT_NOW` meanwhile and `reset` after, as for a new one. So walking a place through the list uses nothing up. The base keeps 64 runs at most for all packs together. Once all 64 are made, a new one takes a spare run without memory, or one whose memory is big enough for it; when there is none, `op1f_rack_ready` answers `OP1F_FAILED` with a line.
+
+### More places of your own
+
+Eight places are a chain or two. A pack with a chain on every tape track needs more, so a base with the mark `op1f_rack_places` gives each pack 40: `which` 0 to 39, and the effect is handed the place `OP1F_PLACE_HOSTED + which`, 32 to 71. Everything else is as above, and the 64 runs inside packs are still for all packs together: 40 places are room to number them, not 40 effects more.
+
+An earlier base answers `OP1F_BAD_NAME` for `which` 8 and above. Read the count from the mark, imported as optional, and offer your owner only what the base your pack runs on gives:
+
+```c++
+extern "C" const unsigned op1f_rack_places OP1F_NAMED("op1f_rack_places") __attribute__((weak));
+unsigned places = &op1f_rack_places ? op1f_rack_places : OP1F_RACK_PLACES;   // 40, or 8 under an earlier base
+```
 
 **Our `fx train` is such a pack.** With it on the unit, your effect is offered on the wagons of the train too, in the same order as the unit's list. From version 18 it is not offered on the wagon under the lamp, which holds the sound's own effect, and a tap on a wagon that holds yours opens nothing. A wagon that holds it is drawn as the effect yours stands on, with your effect's name in the unit's own letters. If your pack is taken off, the wagon stays on the train, silent, keeps the name, and plays again when the pack is back.
 
@@ -327,7 +338,7 @@ Places are said as `synth 1` to `synth 8`, `drum 1` to `drum 8` and `the master`
 | Stack | 1 KiB a call of `process`, with whatever it calls |
 | Working memory | Up to 8 MiB a place, from level 6's working memory and inside its limits ([level 6](level-6.md#limits-in-one-place)) |
 | Places that play at once | Two: the sound that plays and the master, besides those other packs run it at |
-| Your own places for other packs' effects | 8 (`which` 0 to 7) |
+| Your own places for other packs' effects | 8 (`which` 0 to 7); 40 on a base with the mark `op1f_rack_places` |
 
 ## How `ping` works
 

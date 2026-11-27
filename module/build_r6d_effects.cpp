@@ -256,7 +256,7 @@ enum : u32 {
 enum {
     EFFECTS = OP1F_EFFECTS_MOST, VALUES = OP1F_EFFECT_VALUES_MOST, PLACES = 17, MASTER = OP1F_PLACE_MASTER, DRUM = OP1F_PLACE_DRUM,
     ID_FIRST = 15, NAME = OP1F_KIND_NAME, FIELD = 24, STOCK_COUNT = 11, TABLE_BYTES = 180, BLOCK_BYTES = 44, ENTRY_BYTES = 20,
-    RUN_BYTES = 36, FRAMES = 64, CARDS = OP1F_SLOTS_MOST, CARD_4_BYTES = OP1F_CARD_LEVEL_4_BYTES, RACK_PLACES = OP1F_RACK_PLACES,
+    RUN_BYTES = 36, FRAMES = 64, CARDS = OP1F_SLOTS_MOST, CARD_4_BYTES = OP1F_CARD_LEVEL_4_BYTES, RACK_PLACES = 40,
     RACKS = 64, ASIDES_KEPT = 16, RIDE_LINES = 32, PERIOD_FRAMES = 256, RECORD_BYTES = 52, SLOTS = 8, ROW_BYTES = 48, KNOB_BYTES = 6,
     KIND_INT = 1, KIND_UINT = 2, KIND_STRING = 4, KIND_ARRAY = 6, KIND_OBJECT = 7, KIND_AT = 4, MEMBER_ROOM = 96,
     NAMES_KIND_ENGINE = 0, NAMES_KIND_EFFECT = 2, STATE_ALIGN_LEAST = 4, CALL_SHOWN = OP1F_CALL_SHOWN
@@ -413,6 +413,15 @@ static u32 rack_asked[CARDS][RACK_PLACES];
 // thread's.
 static volatile u32 rack_tried[CARDS][RACK_PLACES];
 enum { RACK_PAUSE = 2 };
+// Base 46h (hasis), rackmore: a pack has RACK_PLACES places of its own, 40 for the 8 before (OP1F_RACK_PLACES_2 of the packs'
+// header, module/build_r6e_card.h; this unit is built with base 30's header, which has the 8). The three tables above are
+// 9 bytes a place for each of the 128 cards: 46,080 bytes for 9,216. So that the frame's look through them costs what
+// it did while no pack asks beyond its first 8 places, the look stops at the last card and the last place that ever
+// asked (op1f_rack_ready sets them, the display thread's as the look is): 0 and 0 until a pack runs an effect.
+static u32 rack_cards, rack_wide;
+// The mark a pack reads the count from (it imports the name as optional: 0 under a base that has 8).
+extern "C" const unsigned op1f_rack_places OP1F_NAMED("op1f_rack_places");
+const unsigned op1f_rack_places = RACK_PLACES;
 
 // What other threads tell the display thread: a bit a place, set and taken under a mask.
 static volatile u32 picked;                            // a ride begun by a pick
@@ -1786,8 +1795,8 @@ static u8 rack_was[RACKS];                             // 2 at a look that found
 static void rack_look() {
     u8 now[RACKS];
     for (u32 i = 0; i < (u32)RACKS; ++i) now[i] = 0;
-    for (u32 c = 0; c < (u32)CARDS; ++c)
-        for (u32 w = 0; w < (u32)RACK_PLACES; ++w) {
+    for (u32 c = 0; c < rack_cards; ++c)
+        for (u32 w = 0; w < rack_wide; ++w) {
             u32 r = rack_current[c][w];
             if (r != 0 && r <= rack_count) now[r - 1u] = 1;
         }
@@ -1798,8 +1807,8 @@ static void rack_look() {
 }
 
 static int rack_idle(u32 i) {
-    for (u32 c = 0; c < (u32)CARDS; ++c)
-        for (u32 w = 0; w < (u32)RACK_PLACES; ++w)
+    for (u32 c = 0; c < rack_cards; ++c)
+        for (u32 w = 0; w < rack_wide; ++w)
             if (rack_current[c][w] == i + 1u) return 0;
     const Rack* k = &racks[i];
     return rack_was[i] == 0 && k->in.status != (u32)CLEARING && k->in.status != (u32)WIPING;
@@ -2536,6 +2545,8 @@ extern "C" int op1f_rack_ready(const Op1fCard* card, unsigned which, unsigned id
     if (which >= (u32)RACK_PLACES || id < (u32)ID_FIRST || id >= (u32)ID_FIRST + n) return OP1F_BAD_NAME;
     u32 effect = id - (u32)ID_FIRST;
     if (is_layer(&effects[effect])) return OP1F_BAD_NAME;                           // R11: a layer runs only over a place of the unit's
+    if ((u32)slot >= rack_cards) rack_cards = (u32)slot + 1u;                       // base 46h: how far the frame's look goes
+    if (which >= rack_wide) rack_wide = which + 1u;
     u32 record = rack_record(card, (u32)slot, which, effect);
     if (record == 0) return OP1F_FAILED;
     Rack* k = &racks[record - 1u];

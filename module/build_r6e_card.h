@@ -908,7 +908,8 @@ enum { OP1F_EFFECT_MONO = 1, OP1F_EFFECT_TAILS = 2 };
 //                            (an effect takes the place of the unit's own effect there, which costs as much)
 //   OP1F_EFFECTS_MOST        how many effects the packs may register in all
 //   OP1F_EFFECT_STATE_MOST   the most working memory one instance of an effect may ask
-//   OP1F_RACK_PLACES         how many places of its own a pack may run effects at (op1f_rack_run's `which`)
+//   OP1F_RACK_PLACES         how many places of its own a pack may run effects at (op1f_rack_run's `which`); from base
+//                            46h OP1F_RACK_PLACES_2, see the end of this file
 //   OP1F_NOT_HERE            what the helpers answer when the place does not ride this effect, or when no instance is
 //                            ready there
 // An ask beyond a limit is left aside at the start with a line, and its card is used.
@@ -2260,5 +2261,27 @@ extern "C" const Op1fSequencer* op1f_seq_other(const Op1fCard* card, unsigned wh
 extern "C" int op1f_guest_tick(const Op1fCard* card, const Op1fSequencer* guest, const Op1fTick* now, Op1fNoteSink sink, void* context) OP1F_NAMED("op1f_guest_tick");
 extern "C" int op1f_guest_key(const Op1fCard* card, const Op1fSequencer* guest, const Op1fKey* event, Op1fNoteSink sink, void* context) OP1F_NAMED("op1f_guest_key");
 extern "C" int op1f_guest_run(const Op1fCard* card, const Op1fSequencer* guest, unsigned host, unsigned how, Op1fNoteSink sink, void* context) OP1F_NAMED("op1f_guest_run");
+
+// Base 46h (hasis, on top of base 46), rackmore: more places of its own for a pack that runs effects. Up to here every word is
+// the earlier bases'; this part only adds behind it, and a pack built for base 46 or earlier is not touched by it.
+//
+// Level 8 gives a pack OP1F_RACK_PLACES places of its own to run the packs' effects at: 8, op1f_rack_ready's and
+// op1f_rack_run's `which` 0 to 7. That is a chain or two. A pack with a chain on every tape track (8 tracks of 4
+// links, beside 6 links on the synth and the drum) needs 38. From this base a pack has OP1F_RACK_PLACES_2 of them:
+// `which` 0 to 39, and the effect's block and its `reset` are handed the place OP1F_PLACE_HOSTED + `which`, 32 to 71.
+// (An effect that declares wagons, base 44's hosted pages, is handed OP1F_PLACE_HOSTED + its instance's number, 32 to
+// 95, as there, and a lent place its lent place: op1f_rack_place, op1f_rack_kept and op1f_rack_page take the same
+// `which`, 0 to 39; the 64 lends are for all hosts together as before.)
+// Nothing else changes: the same two functions, the same answers, the same memory for each place and its effect, and
+// the same 64 runs inside packs for all packs together, so 40 places are room to number them, not 40 effects more.
+// The first 8 are what they were, for a pack built before as for one built now.
+//
+// A base before this one answers OP1F_BAD_NAME for `which` 8 and above. A pack that wants more than 8 reads how many
+// there are from the mark below, which it imports as optional (its address is 0 under a base that has 8), and offers
+// its owner only what the base it runs on gives:
+//     extern "C" const unsigned op1f_rack_places OP1F_NAMED("op1f_rack_places") __attribute__((weak));
+//     unsigned places = &op1f_rack_places ? op1f_rack_places : OP1F_RACK_PLACES;
+enum { OP1F_RACK_PLACES_2 = 40 };
+extern "C" const unsigned op1f_rack_places OP1F_NAMED("op1f_rack_places");
 
 #endif
