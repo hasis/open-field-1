@@ -1,6 +1,6 @@
 # fx train
 
-Up to four effects in a row on every synth and drum sound. It's one more effect in the sound's own list, called **train**. The train has four wagons, one for each knob colour. Each wagon carries an effect, and the coupled ones play in order after the engine.
+Up to four effects in a row on every synth and drum sound, and on every tape track. On a sound it's one more effect in the sound's own list, called **train**. The train has four wagons, one for each knob colour. Each wagon carries an effect, and the coupled ones play in order after the engine (on a tape track, after the track).
 
 ## Turning it on
 
@@ -24,11 +24,41 @@ The master isn't there yet. **train** shows in the master effect's list on the m
 The knobs:
 
 - **Turn**: choose the wagon's effect. The sound follows a moment after you stop turning.
-- **Tap**: open that wagon's effect page, with all its knobs. The lamp moves to that wagon, and T3 brings you back. On an empty wagon, or one carrying another pack's effect, nothing happens.
+- **Tap**: open that wagon's effect page, with all its knobs. The lamp moves to that wagon, and T3 brings you back. On an empty wagon nothing happens. On a wagon carrying another pack's effect, its values page opens (below).
 - **Hold**: uncouple the wagon (it goes quiet and costs nothing) or couple it back.
 - **Shift + turn**: move the wagon one step along the train.
 - **Shift + tap**: random settings for that effect.
 - **Shift + hold**: back to its starting settings.
+
+## A pack's effect's values
+
+Tap a wagon that carries another pack's effect and its values page opens over the train: the effect's name, and for each knob its value in that knob's colour over the value's name, as the effect counts it (`off` while the wagon is uncoupled).
+
+- **Turn** a knob: that value, a 64th of its range a step.
+- **Tap** any knob, or **T3**: back to the train.
+- **Shift + tap**: random values.
+- T1, T2 and T4 leave the page.
+
+The values stay the wagon's: the sound, its file, your saved trains and the LFOs see them as before.
+
+## On the tape tracks
+
+Each tape track has a train of its own: tracks 1 to 4, and 5 to 8 with 8 tracks.
+
+- **On the mixer, shift + the Nth knob's click** opens track N's train. With the mixer key held (8 tracks' page of tracks 5 to 8), it's track N + 4.
+- It's the same train page and the same knobs: turn, tap, hold, shift + turn, shift + tap, shift + hold, as above. There is no lamp: a track has no effect of its own.
+- **Tap** a wagon: its values page, each value as a per cent of its knob. Turn to change, tap or the mixer key to go back, shift + tap for random values.
+- **T1 to T4**: track 1 to 4's train, in the half you're on (1-4 or 5-8). The key of the track you're on takes you to its partner in the other half: T1 on track 1 is track 5, and T1 again is track 1.
+- **The mixer key**: from the values page back to the train, from the train out.
+- Opened with keys held (TAPE and the mixer key for tracks 5 to 8), letting go of them can change the mode. The train then shows again in the new mode, once, as long as you haven't touched any of its keys yet.
+
+The effects on a track: delay, fazer, grid, mother, phone and punch, the ones that have run on a track. Other packs' effects don't ride on a track: the base gives a pack eight places to run them, and the sounds' trains use all eight.
+
+All the tracks' trains share one budget, apart from the sounds': 200,000 cycles a block. Turning onto an effect that won't fit skips it; if nothing fits, FULL.
+
+The trains are kept with the tape, in its own file: a copy of the tape copies them, and the tapes you saved with tape train or snowtrain keep their trains.
+
+With 8 tracks, the tracks' trains need an 8 tracks that hands them its tracks (one that calls `op1f_tapetrain_block`). 8 tracks 11 doesn't: then the tracks' trains aren't offered, shift + click on the mixer stays the unit's, and the log says why. Without 8 tracks they always work.
 
 ## Which effects
 
@@ -67,6 +97,10 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 A sound that was on train plays the effect that was under the lamp, as it was saved. Your saved trains stay on the disk.
 
 fx train 18 needs open-field 0.17 or later. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.19, and the start screen then shows `1.7.3 - open-field 0.19`.
+
+## Version 19
+
+Version 19 adds the tape tracks' trains and the values page of a pack's effect. It has been built and tested on a computer only, not yet on a unit.
 
 ## Version 18
 
