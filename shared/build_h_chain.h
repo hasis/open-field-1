@@ -30,6 +30,21 @@ struct Op1fChainView {
 extern "C" void op1f_chain_view(int host, Op1fChainView* out) asm("op1f_chain_view");
 extern "C" int op1f_chain_train_open(int host) asm("op1f_chain_train_open");
 
+// fx train 19: a values page, the base's blank page painted as the examples crush and ping paint theirs: for a wagon
+// that carries another pack's effect (the chain unit's op1f_chain_values), and for a tape track's wagon (the tape
+// unit's). build_r6b_train.cpp paints it (op1f_train_values_paint).
+struct Op1fValuesView {
+    const char* title;                          // the effect's name
+    int count;                                  // its values, 1 to 4
+    const char* name[OP1F_CHAIN_WAGONS];        // each value's name
+    int value[OP1F_CHAIN_WAGONS];               // each value as the effect counts it, or a per cent of its knob for the unit's own
+    int off;                                    // the wagon is on its siding
+};
+
+extern "C" int op1f_chain_values(int host, Op1fValuesView* out) asm("op1f_chain_values");
+extern "C" int op1f_chain_values_up(int host) asm("op1f_chain_values_up");
+extern "C" void op1f_train_values_paint(void* canvas, const Op1fValuesView* v) asm("op1f_train_values_paint");
+
 // H5: the chain presets list, a screen of the GUI's own at the free id 37
 // (H6d; H5 to H6c had 85, which the GUI's render loop draws after the power popup's 82, so the list covered the
 // shutdown countdown: every screen of the module's own takes a free id below 82, section 22.13),

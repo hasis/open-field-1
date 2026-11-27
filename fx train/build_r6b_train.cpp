@@ -1262,12 +1262,60 @@ extern "C" void op1f_train_frame(const Op1fFrame* now) {
 // the base's stack: the other document comes to the top in its place), closed when it wants neither or no train page
 // is up (the train page shows again; no list over another mode's screen, R4c's lesson). A document the base refused is
 // not asked again until another is wanted. A line when the counts moved.
+// fx train 19: a values page (build_h_chain.h), painted on the frame's canvas: the effect's name at the top, then for
+// each value its number in its knob's colour over its name, and `off` while the wagon is on its siding. crush's page.
+static const unsigned KNOB_COLOUR[WAGONS] = { OP1F_COLOUR(0x3c, 0x60, 0x87), OP1F_COLOUR(0x8a, 0x65, 0x3c),
+                                              OP1F_COLOUR(0xa2, 0xa4, 0xa6), OP1F_COLOUR(0xe5, 0x28, 0x17) };
+enum { VALUES_TITLE_Y = 28, VALUES_FIRST = 60, VALUES_PITCH = 120, VALUES_Y = 86, VALUES_NAME_Y = 122, VALUES_OFF_Y = 176 };
+
+static void paint_centred(void* canvas, int middle, int y, const char* text, unsigned colour, int scale) {
+    int characters = 0;
+    while (text[characters]) ++characters;
+    if (scale > 1 && (6 * characters - 1) * scale > VALUES_PITCH - 4) scale = 1;   // a long name in the small letters
+    op1f_paint_text(canvas, middle - (((6 * characters - 1) * scale) >> 1), y, text, colour, scale);
+}
+
+static void number_text(char* out, int n) {                                         // -99999 to 99999, no division
+    static const int TENS[5] = { 10000, 1000, 100, 10, 1 };
+    char* p = out;
+    if (n < 0) { *p++ = '-'; n = -n; }
+    if (n > 99999) n = 99999;
+    int any = 0;
+    for (int i = 0; i < 5; ++i) {
+        int d = 0;
+        while (n >= TENS[i]) { n -= TENS[i]; ++d; }
+        if (d || any || i == 4) { *p++ = (char)('0' + d); any = 1; }
+    }
+    *p = 0;
+}
+
+extern "C" void op1f_train_values_paint(void* canvas, const Op1fValuesView* v) OP1F_NAMED("op1f_train_values_paint");
+extern "C" void op1f_train_values_paint(void* canvas, const Op1fValuesView* v) {
+    const unsigned light = OP1F_COLOUR(0xcd, 0xd0, 0xc2), grey = OP1F_COLOUR(0xa2, 0xa4, 0xa6);
+    paint_centred(canvas, 240, VALUES_TITLE_Y, v->title, light, 2);
+    char text[8];
+    for (int i = 0; i < v->count && i < WAGONS; ++i) {
+        int middle = VALUES_FIRST + i * VALUES_PITCH;
+        number_text(text, v->value[i]);
+        paint_centred(canvas, middle, VALUES_Y, text, KNOB_COLOUR[i], 3);
+        paint_centred(canvas, middle, VALUES_NAME_Y, v->name[i], light, 2);
+    }
+    if (v->off) paint_centred(canvas, 240, VALUES_OFF_Y, "off", grey, 2);
+}
+
+#define VALUES_PAGE ((void*)1)                                                      // fx train 19: the base's blank page, asked with no document
+
 extern "C" void op1f_train_page_frame(const Op1fFrame* now) OP1F_NAMED("op1f_train_page_frame");
 extern "C" void op1f_train_page_frame(const Op1fFrame* now) {
     int up = op1f_train14_up();
     int host = up < 0 || up >= PLACES ? -1 : (up >= PLACE_DRUM ? 1 : 0);
     int id = host >= 0 && &op1f_chain_screen_wanted != 0 ? op1f_chain_screen_wanted(host) : 0;
     void* want = id != 0 && &op1f_presets_available != 0 && op1f_presets_available() ? PRESETS_DOCUMENT(id) : 0;
+    Op1fValuesView values;
+    if (host >= 0 && op1f_chain_values(host, &values)) {                          // fx train 19: a wagon's values over the train
+        want = VALUES_PAGE;
+        if (presets_asked == VALUES_PAGE && now->page == &OWN_CARD && now->bytes >= 40u && now->canvas != 0) op1f_train_values_paint(now->canvas, &values);
+    }
     if (want == 0) {
         presets_refused_doc = 0;
         if (presets_asked != 0) {
@@ -1276,7 +1324,7 @@ extern "C" void op1f_train_page_frame(const Op1fFrame* now) {
             op1f_page_close(&OWN_CARD);
         }
     } else if (want != presets_asked && want != presets_refused_doc) {
-        if (op1f_page_show(&OWN_CARD, want, 0)) { presets_asked = want; presets_refused_doc = 0; ++presets_shows; }
+        if (op1f_page_show(&OWN_CARD, want == VALUES_PAGE ? 0 : want, 0)) { presets_asked = want; presets_refused_doc = 0; ++presets_shows; }
         else { presets_refused_doc = want; ++presets_refused; }
     }
     if (++presets_countdown < (u32)PRINT_FRAMES) return;

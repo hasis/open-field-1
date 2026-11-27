@@ -463,6 +463,7 @@ static struct {                                                                 
     int in_frame;                                                                    // op1f_chain_frame is running: a load now is a load of this frame
 } rd;
 static u8 ride_began[HOSTS];                                                         // bit s: the host's slot s began to ride "train" at this frame (rides_frame, for frame_host; the display thread's)
+static volatile int values_knob[HOSTS] = { -1, -1 };                                // fx train 19: the wagon whose values page is up, -1 for none (the key thread's)
 static volatile int take_page;                                                       // the page a key wished (TAKE_...), for op1f_train_take_page
 static u32 down_taken[KEYS_KEPT / 32];                                               // the keys whose down op1f_train_key took: their up is this unit's
 static struct {                                                                      // R2: the store's own words beside the elder's
@@ -804,22 +805,42 @@ static const char* wagon_word(int host, u32 slot, int knob) {
 // lowest signed and its highest unsigned; the ratio's whole part and its fraction of sixteen bits rounded up), so that
 // the words are the ones the base writes at a pick of the unit's list; the other four words, and a knob whose row has
 // no span, the effect's defaults. No runtime: every product fits in 32 bits, and the divisions are the unit's own.
+// fx train 19: the arithmetic for one value (`value` in the effect's own numbers, held to its range) and its way back
+// (rack_value: the word as the effect counts it, rounded to the nearest), for the values page as well.
+static int rack_row(int type, u32 i, const Op1fParam* p, int* lo, int* hi) {
+    u32 row = FX_DESCRIPTORS + 48u * (u32)type + 6u * i;
+    *lo = (int)(short)RD16(row);
+    *hi = (int)RD16(row + 2u);
+    return *hi > *lo && p->high > p->low && (u32)(p->high - p->low) <= 65535u;
+}
+
+static int rack_word(int type, u32 i, const Op1fParam* p, int value, u32* out) {
+    int lo, hi;
+    if (!rack_row(type, i, p, &lo, &hi)) return 0;
+    u32 span = (u32)(hi - lo), range = (u32)(p->high - p->low);
+    u32 q = udiv(span, range), f = udiv(((span - q * range) << 16) + range - 1u, range);
+    int at = value < p->low ? p->low : (value > p->high ? p->high : value);
+    u32 d = (u32)(at - p->low);
+    int v = lo + (int)(d * q + ((d * f) >> 16));
+    *out = word_of(v > hi ? hi : v);
+    return 1;
+}
+
+static int rack_value(int type, u32 i, const Op1fParam* p, u32 word) {
+    int lo, hi;
+    if (!rack_row(type, i, p, &lo, &hi)) return p->start;
+    int v = (int)word >> 16;
+    if (v <= lo) return p->low;
+    if (v >= hi) return p->high;
+    u32 span = (u32)(hi - lo), range = (u32)(p->high - p->low);
+    return p->low + (int)udiv((u32)(v - lo) * range + (span >> 1), span);   // at most 65535 x 65535 + 32767: inside 32 bits
+}
+
 static void rack_start_params(const Op1fRackEntry* e, int type, u32* out) {
     for (int i = 0; i < PARAMS; ++i) out[i] = word_of(DEFAULTS[type][i]);
     const Op1fEffect* fx = e->effect;
     u32 count = fx->count > 4u ? 4u : fx->count;
-    for (u32 i = 0; i < count; ++i) {
-        u32 row = FX_DESCRIPTORS + 48u * (u32)type + 6u * i;
-        int lo = (int)(short)RD16(row), hi = (int)RD16(row + 2u);
-        const Op1fParam* p = &fx->params[i];
-        if (hi <= lo || p->high <= p->low || (u32)(p->high - p->low) > 65535u) continue;
-        u32 span = (u32)(hi - lo), range = (u32)(p->high - p->low);
-        u32 q = udiv(span, range), f = udiv(((span - q * range) << 16) + range - 1u, range);
-        int start = p->start < p->low ? p->low : (p->start > p->high ? p->high : p->start);
-        u32 d = (u32)(start - p->low);
-        int v = lo + (int)(d * q + ((d * f) >> 16));
-        out[i] = word_of(v > hi ? hi : v);
-    }
+    for (u32 i = 0; i < count; ++i) rack_word(type, i, &fx->params[i], fx->params[i].start, &out[i]);
 }
 
 // ---------------------------------------------------------------- the instances
@@ -2063,6 +2084,70 @@ static int knob_click(int host, int knob, int shifted) {
     u32 slot = gui_slot(host);
     if (shifted) randomize(host, knob);
     else if (wagons[host][slot][knob].type >= 0 && !cargo_name(host, slot, knob)) { ++st.taps; open_wagon_page(host, knob); }
+    else if (knob != mirror[host][slot] && wagons[host][slot][knob].type >= 0 && rack_name[host][slot][knob][0] && rack_find(rack_name[host][slot][knob])) {
+        ++st.taps;                                                         // fx train 19: a pack's effect: its values page
+        values_knob[host] = knob;
+    }
+    return 1;
+}
+
+// fx train 19: the values page of a wagon that carries another pack's effect (its pack on the unit), over the train page
+// as the presets' list comes (build_r6b_train.cpp shows it, the base's blank page, and paints it from op1f_chain_values).
+// Its knobs turn the effect's values in its own numbers, a 64th of the range a step (at least what moves the word);
+// a click or T3 goes back to the train, shift + click gives random values, T1, T2 and T4 leave as on the train. The
+// words stay the wagon's (the effect it stands on, rack_word), so the sound, its file and the LFOs see them as before.
+static int values_key(int host, int key, int shifted) {
+    if (key >= KEY_CLICK0 && key < KEY_CLICK0 + WAGONS) {
+        if (shifted) randomize(host, values_knob[host]);
+        else values_knob[host] = -1;
+        return 1;
+    }
+    if (key >= KEY_PRESS0 && key < KEY_PRESS0 + WAGONS) return 1;          // no hold on this page
+    if (key == KEY_T3 && !shifted) { values_knob[host] = -1; return 1; }
+    if (key >= KEY_T1 && key <= KEY_T4) presets_leave(host);                 // another page: the values go with the train's
+    return 0;
+}
+
+static const Op1fRackEntry* values_entry(int host, u32 slot, int knob) {
+    if (knob < 0 || knob >= WAGONS || wagons[host][slot][knob].type < 0 || !rack_name[host][slot][knob][0]) return 0;
+    return rack_find(rack_name[host][slot][knob]);
+}
+
+static void values_turn(int host, int knob, int steps) {
+    u32 slot = gui_slot(host);
+    int k = values_knob[host];
+    const Op1fRackEntry* e = values_entry(host, slot, k);
+    if (!e || (u32)knob >= e->effect->count) return;
+    Wagon* w = &wagons[host][slot][k];
+    const Op1fParam* p = &e->effect->params[knob];
+    int lo, hi;
+    if (!rack_row(w->type, (u32)knob, p, &lo, &hi)) return;
+    u32 range = (u32)(p->high - p->low), span = (u32)(hi - lo);
+    int step = (int)(range >> 6), least = (int)udiv(range + span - 1u, span);
+    if (step < least) step = least;
+    if (rack_word(w->type, (u32)knob, p, rack_value(w->type, (u32)knob, p, w->params[knob]) + steps * step, &w->params[knob])) apply_params(host, k);
+}
+
+extern "C" int op1f_chain_values_up(int host) asm("op1f_chain_values_up");
+extern "C" int op1f_chain_values_up(int host) { return (host == 0 || host == 1) && values_knob[host] >= 0; }
+
+// The values page's view, the display thread: 1 and filled while it is up for the host.
+extern "C" int op1f_chain_values(int host, Op1fValuesView* out) asm("op1f_chain_values");
+extern "C" int op1f_chain_values(int host, Op1fValuesView* out) {
+    if (!op1f_chain_values_up(host)) return 0;
+    u32 slot = gui_slot(host);
+    int k = values_knob[host];
+    const Op1fRackEntry* e = values_entry(host, slot, k);
+    if (!e) { values_knob[host] = -1; return 0; }                          // its pack went away, or the wagon changed
+    const Op1fEffect* fx = e->effect;
+    const Wagon* w = &wagons[host][slot][k];
+    out->title = fx->head.name;
+    out->count = fx->count > 4u ? 4 : (int)fx->count;
+    out->off = !w->coupled;
+    for (int i = 0; i < out->count; ++i) {
+        out->name[i] = fx->params[i].name;
+        out->value[i] = rack_value(w->type, (u32)i, &fx->params[i], w->params[i]);
+    }
     return 1;
 }
 
@@ -2113,6 +2198,7 @@ extern "C" int op1f_train_key(int place, int key, int what) {
     int shifted = what == OP1F_DOWN_SHIFT;
     int answer;
     if (key == KEY_T3 && shifted) { presets_leave(host); answer = 0; }
+    else if (values_knob[host] >= 0) answer = values_key(host, key, shifted);   // fx train 19
     else if (ls.open[host]) answer = list_key(host, key, shifted);           // H5: the list over the train takes its keys first
     else answer = page_key(host, key, shifted);
     if (answer) *taken |= bit;
@@ -2126,6 +2212,7 @@ extern "C" int op1f_train_turn(int place, int knob, int steps, int shifted) {
     if (!valid_place(place) || knob < 0 || knob >= WAGONS) return 0;
     int host = host_of_place(place);
     if (steps == 0) return 1;
+    if (values_knob[host] >= 0) { values_turn(host, knob, steps); return 1; }   // fx train 19
     if (ls.open[host]) { list_turn(host, knob, steps); return 1; }            // H5
     if (st.pressed[host][knob]) st.acted[host][knob] = 1;                   // a turn while pressed: no hold (stock sends no click either)
     st.last_turn_ms[host][knob] = (int)st.ms;                               // H3b: a press in the next 120 ms arms no hold (H4b)
@@ -3426,6 +3513,7 @@ static void t3_release(int host) {
 
 // R14: the list, T3's hold and the save screen go (shift + T3, T1, T2, T4, the train page left).
 static void presets_leave(int host) {
+    values_knob[host] = -1;                                                  // fx train 19: the values page goes too
     list_close(host);
     ls.t3_pressed[host] = 0;
     if (ls.save_host == host) ls.save_state = SAVE_NONE;

@@ -64,6 +64,7 @@ extern "C" int op1f_train_ride_due() OP1F_NAMED("op1f_train_ride_due");
 extern "C" void op1f_train_ride_answer(int place, int answer) OP1F_NAMED("op1f_train_ride_answer");
 // The presets' screen the chain wants for a host: the save screen's id, the list's, or 0 (build_h_chain.h).
 extern "C" int op1f_chain_screen_wanted(int host) OP1F_NAMED("op1f_chain_screen_wanted");
+extern "C" int op1f_chain_values_up(int host) OP1F_NAMED("op1f_chain_values_up");   // fx train 19: a wagon's values page is up
 
 // The key thread's words, written there only.
 static volatile u8 taken_at[KEYS];                  // the place + 1 of each key whose down was taken, 0 for none
@@ -82,7 +83,7 @@ static int riding(int place) { return place >= 0 && place < PLACES && ((op1f_tra
 static int instrument(u32 mode) { return mode == (u32)MODE_SYNTH || mode == (u32)MODE_DRUM; }
 static int host_of(int place) { return place >= PLACE_DRUM ? 1 : 0; }
 static u32 page_word(int host) { return *(volatile const u32*)((host ? DRUM_CONTROLLER : SYNTH_CONTROLLER) + (u32)CONTROLLER_PAGE); }
-static int presets_up(int host) { return op1f_chain_screen_wanted(host) != 0; }
+static int presets_up(int host) { return op1f_chain_screen_wanted(host) != 0 || op1f_chain_values_up(host); }   // fx train 19: or a wagon's values
 
 static int turn(const Op1fInput* e) {
     if (!e->mine || !instrument(e->mode) || e->key >= (u32)KNOBS) return 0;
