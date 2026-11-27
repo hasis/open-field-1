@@ -19,6 +19,10 @@
 //   T1 to T4: track 1 to 4's train in the half shown (1-4 or 5-8); the key of the track shown, its partner in the
 //     other half (T1 on track 1: track 5, again: track 1);
 //   the mixer key: from the values page back to the train, from the train out.
+//   Opened with keys held (TAPE and the mixer key, for tracks 5 to 8), letting go of them may change the mode (the
+//     pack markers hands TAPE its press then), and the base closes every page at a mode change: a track's train
+//     closed by a mode change into the tape or the mixer mode before any of its keys was touched shows again, once,
+//     in the new mode (reshow; snowtrain 22 found it on a unit).
 //   The values page: the base's blank page, painted by the page unit (op1f_train_values_paint): the effect's name,
 //   each value as a per cent of its knob's row, `off`; the knobs turn them (a 64th of the row a step), a click or the
 //   mixer key goes back, shift + click random values.
@@ -458,6 +462,8 @@ static volatile int refused_knob = -1, refused_type = -1;
 static volatile int carry = -1, carry_knob = -1;
 static volatile u32 carry_ms;
 static volatile u32 ready;                                   // trains can sound here and their memory is handed over (the frame's)
+static volatile int keep;                                    // a train opened and none of its keys touched yet (reshow)
+static volatile u32 opened_mode = MODE_MIXER;                // the mode it was opened or shown again in
 static u32 gone;                                             // frames our page has not been on the screen while asked
 
 static void flash(int k, int type) { refused_knob = k; refused_type = type; flash_until = op1f_ms() + FLASH_MS; }
@@ -465,6 +471,13 @@ static void forget_keys() {
     for (int k = 0; k < WAGONS; ++k) { pressed[k] = 0; acted[k] = 0; swallow[k] = 0; }
     carry = -1;
     turn_knob = -1;
+}
+
+// The page closed by the base: shown again when a mode change closed it before any of its keys was touched, into the
+// tape or the mixer mode, with no other page up and the base's top page (the install question, the options) not asked.
+enum { POPUP_TOP = 0x100 };                                  // base 33's OP1F_POPUP_TOP in the frame's popup
+static int reshow(int kept, int top, int other_page, u32 mode, u32 was_mode) {
+    return kept && !top && !other_page && (mode == (u32)MODE_TAPE || mode == (u32)MODE_MIXER) && mode != was_mode;
 }
 
 // The picks still resting built now (`now`) or once their knob has rested.
@@ -573,8 +586,12 @@ extern "C" int op1f_tape_input(const Op1fInput* e) {
         int t = (int)key - KEY_CLICK0 + (&op1f_mixer_page != 0 && op1f_mixer_page ? STOCK_TRACKS : 0);
         if (t >= tracks) return 0;
         open_track(t);
-        return show(VIEW_TRAIN) ? 1 : 0;
+        if (!show(VIEW_TRAIN)) return 0;
+        keep = 1;
+        opened_mode = e->mode;
+        return 1;
     }
+    keep = 0;                                                // a key or a knob of the page: no reshow from here
     if (what == (u32)OP1F_TURN) {
         int steps = e->turn > 0 ? (e->turn + 1023) >> 10 : -((1023 - e->turn) >> 10);
         if (key >= (u32)WAGONS || steps == 0) return 1;
@@ -733,7 +750,15 @@ extern "C" void op1f_tape_frame(const Op1fFrame* now) {
         settle(t, 0);
         holds(t);
         if (now->page == CARD) gone = 0;
-        else if (++gone >= (u32)GONE_FRAMES) { settle(t, 1); view = VIEW_CLOSED; values_knob = -1; forget_keys(); }   // the base closed it (a mode change), or another page came
+        else if (++gone >= (u32)GONE_FRAMES) {                // the base closed it (a mode change), or another page came
+            if (reshow(keep, (now->popup & (u32)POPUP_TOP) != 0, now->page != 0, now->mode, opened_mode) && show(VIEW_TRAIN)) {
+                keep = 0;
+                opened_mode = now->mode;
+                op1f_log(3, LOG_FILE, 6, "train tape: track %d's train shown again in mode %u, closed by the mode change of the keys that opened it", t + 1, now->mode);
+            } else {
+                settle(t, 1); view = VIEW_CLOSED; values_knob = -1; keep = 0; forget_keys();
+            }
+        }
     }
     for (int tt = 0; tt < tracks; ++tt) for (int k = 0; k < WAGONS; ++k) sync_live(tt, k);
     tape_keep(now);

@@ -138,5 +138,21 @@ int main() {
     assert(view == VIEW_TRAIN && track == 3);
     for (int i = 0; i < GONE_FRAMES; ++i) { f = frame(0); op1f_tape_frame(&f); }
     assert(view == VIEW_CLOSED && !train_up);
+
+    // Reshow: opened with keys held, a mode change into the tape mode closes it before any key of it: shown again,
+    // once; a key of the page, or another page, or the base's top page asked, and it is not.
+    assert(reshow(1, 0, 0, MODE_TAPE, MODE_MIXER) && !reshow(0, 0, 0, MODE_TAPE, MODE_MIXER) && !reshow(1, 1, 0, MODE_TAPE, MODE_MIXER));
+    assert(!reshow(1, 0, 1, MODE_TAPE, MODE_MIXER) && !reshow(1, 0, 0, 0, MODE_MIXER) && !reshow(1, 0, 0, MODE_MIXER, MODE_MIXER));
+    e = key(OP1F_DOWN_SHIFT, KEY_CLICK0 + 2, 0); op1f_tape_input(&e);
+    assert(view == VIEW_TRAIN && track == 2 && keep);
+    int shows = mock_shows;
+    for (int i = 0; i < GONE_FRAMES; ++i) { f = frame(0); f.mode = MODE_TAPE; op1f_tape_frame(&f); }
+    assert(view == VIEW_TRAIN && mock_shows == shows + 1 && !keep && opened_mode == MODE_TAPE);
+    for (int i = 0; i < GONE_FRAMES; ++i) { f = frame(0); f.mode = MODE_MIXER; op1f_tape_frame(&f); }
+    assert(view == VIEW_CLOSED && mock_shows == shows + 1);   // once only
+    e = key(OP1F_DOWN_SHIFT, KEY_CLICK0 + 2, 0); op1f_tape_input(&e);
+    e = turn(0, 1); op1f_tape_input(&e);                      // a knob of the page touched
+    for (int i = 0; i < GONE_FRAMES; ++i) { f = frame(0); f.mode = MODE_TAPE; op1f_tape_frame(&f); }
+    assert(view == VIEW_CLOSED);
     puts("fx train tape trains host test: ok");
 }
