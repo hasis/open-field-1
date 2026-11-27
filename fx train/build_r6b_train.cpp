@@ -1023,7 +1023,7 @@ static void dress(int host, const Op1fChainView& v, int running) {
     Op1fChainRacks racks;                                                          // R5: the packs' effects on the wagons
     for (int k = 0; k < WAGONS; ++k) { racks.name[k] = 0; racks.away[k] = 0; }
     racks.refused = 0;
-    if (&op1f_chain_racks != 0) op1f_chain_racks(host, &racks);
+    if (&op1f_chain_racks != 0 && host < HOSTS) op1f_chain_racks(host, &racks);   // fx train 19: a track's wagons carry the unit's effects only
     for (int i = 0; i < NAME_LABELS; ++i) name_labels[i].want = 0;
     paint_host = host;
     int shown_label[CARGOS][LABEL_VARIANTS];
@@ -1169,7 +1169,7 @@ extern "C" void op1f_train_paint(const Op1fFrame* now) { (void)now; }
 
 // ---------------------------------------------------------------- R14: fx train 18, the train page as the layer's page
 
-enum { ASK_TRAIN = 2, PLACES = 16, PLACE_DRUM = 8, STAND_LINES = 4 };
+enum { ASK_TRAIN = 2, PLACES = 16, PLACE_DRUM = 8, STAND_LINES = 4, HOST_TAPE = 2 };
 extern "C" int op1f_train14_place(const Op1fFrame* now) OP1F_NAMED("op1f_train14_place");   // build_r14_train_input.cpp: the place to dress, or -1
 extern "C" int op1f_train14_up() OP1F_NAMED("op1f_train14_up");                             // build_r14_train_input.cpp: the place whose train page is up, or -1
 
@@ -1186,6 +1186,12 @@ static u32 presets_shows, presets_closes, presets_refused, presets_said[3], pres
 // another, the next dressing places the wagons where they stand. The chain's view is read every frame for the mode's
 // host besides, for the train's run on the sound (its peak since the last read). A line when frames were dressed in
 // the period.
+// fx train 19: the train page for the tape unit (build_r15_tape.cpp), which shows it on the mixer for a track's train
+// with op1f_page_show, and the view it dresses from (host 2, the place PLACES + the track). 0 until made.
+extern "C" void* op1f_train_document() OP1F_NAMED("op1f_train_document");
+extern "C" void* op1f_train_document() { return screen_built ? (void*)screen_object[1] : 0; }
+extern "C" int op1f_tape_view(Op1fChainView* out) OP1F_NAMED("op1f_tape_view");
+
 extern "C" void op1f_train_frame(const Op1fFrame* now) OP1F_NAMED("op1f_train_frame");
 extern "C" void op1f_train_frame(const Op1fFrame* now) {
     if (&op1f_chain_view == 0) return;                                             // no chain unit: no train
@@ -1208,7 +1214,13 @@ extern "C" void op1f_train_frame(const Op1fFrame* now) {
     Op1fChainView view;
     view.known = 0; view.open = 0; view.bypassed = 0; view.peak = 0; view.cost_percent = 0;   // what is read of it below when no host is read
     int have_view = 0;
-    if (host >= 0) {
+    if (op1f_tape_view(&view)) {                                                   // fx train 19: a tape track's train on the mixer
+        host = HOST_TAPE;
+        place = PLACES + view.slot;
+        have_view = 1;
+        if (view.peak >= (u32)RUN_PEAK) run_hold = RUN_HOLD_FRAMES;
+        else if (run_hold > 0) --run_hold;
+    } else if (host >= 0) {
         op1f_chain_view(host, &view);
         have_view = view.known;
         if (view.peak > last_peak) last_peak = view.peak;

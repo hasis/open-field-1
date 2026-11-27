@@ -50,6 +50,7 @@ extern "C" void op1f_train_page_frame(const Op1fFrame* now) OP1F_NAMED("op1f_tra
 extern "C" void op1f_train_paint(const Op1fFrame* now) OP1F_NAMED("op1f_train_paint");     // R5
 extern "C" void op1f_train14_see(const Op1fFrame* now) OP1F_NAMED("op1f_train14_see");     // R14
 extern "C" void op1f_train14_rides(const Op1fFrame* now) OP1F_NAMED("op1f_train14_rides"); // R14
+extern "C" void op1f_tape_frame(const Op1fFrame* now) OP1F_NAMED("op1f_tape_frame");       // fx train 19: the tape tracks' trains
 
 extern "C" void fx_train_frame(const Op1fFrame* now) OP1F_NAMED("fx_train_frame");
 extern "C" void fx_train_frame(const Op1fFrame* now) {
@@ -59,6 +60,7 @@ extern "C" void fx_train_frame(const Op1fFrame* now) {
     op1f_train14_see(now);                                                  // R14: the train's page up, before the chain reads it
     op1f_chain_frame(0);
     op1f_train14_rides(now);                                                // R14: a ride start, the master's end, the page up, the page choice
+    op1f_tape_frame(now);                                                   // fx train 19: before the page unit dresses a track's train
     op1f_train_frame(now);
     op1f_presets_frame();
     op1f_train_page_frame(now);

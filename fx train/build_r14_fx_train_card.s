@@ -39,7 +39,7 @@ op1f_card_fx_train:
     .long op1f_card_fx_train_folders
     .long 2
     .long op1f_card_fx_train_asks
-    .long 3
+    .long 4
 .size op1f_card_fx_train, .-op1f_card_fx_train
 .global op1f_card_fx_train_folders
 .type op1f_card_fx_train_folders, STT_OBJECT
@@ -61,6 +61,7 @@ op1f_card_fx_train_asks:
     .long 5, 36, op1f_card_fx_train_ask_0
     .long 6, 324, op1f_card_fx_train_ask_1
     .long 7, 180, op1f_card_fx_train_ask_2
+    .long 4, 36, op1f_card_fx_train_ask_3
 .size op1f_card_fx_train_asks, .-op1f_card_fx_train_asks
 .global op1f_card_fx_train_ask_0
 .type op1f_card_fx_train_ask_0, STT_OBJECT
@@ -96,11 +97,14 @@ op1f_card_fx_train_ask_1:
     .long 0
     .long 0
     .long op1f_patch_changed
-    .long 1
+    .long 2
     .ascii "op1f"
     .fill 28, 1, 0
     .long 3
-    .fill 252, 1, 0
+    .ascii "tape_train"
+    .fill 22, 1, 0
+    .long 4
+    .fill 216, 1, 0
 .size op1f_card_fx_train_ask_1, .-op1f_card_fx_train_ask_1
 .global op1f_card_fx_train_ask_2
 .type op1f_card_fx_train_ask_2, STT_OBJECT
@@ -119,3 +123,14 @@ op1f_card_fx_train_ask_2:
     .long 0
     .fill 112, 1, 0
 .size op1f_card_fx_train_ask_2, .-op1f_card_fx_train_ask_2
+.global op1f_card_fx_train_ask_3
+.type op1f_card_fx_train_ask_3, STT_OBJECT
+op1f_card_fx_train_ask_3:
+    .long 36
+    .ascii "tape-train"
+    .fill 6, 1, 0
+    .long 0
+    .long 0
+    .long 35136
+    .long 4
+.size op1f_card_fx_train_ask_3, .-op1f_card_fx_train_ask_3

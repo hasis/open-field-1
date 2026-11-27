@@ -168,7 +168,7 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8d501008` | `i32 open_partition(const char* name)` | `build_b_edit.cpp`, `build_k_copy.cpp` |
 | `0x8d504496` | `void reset_synth(u32 voice)` | `build_i_lfo4.cpp` |
 | `0x8d504854` | `void page_copy(u32 slot, u32 type, int cls)` | `build_i_lfo4.cpp` |
-| `0x8d51233c` | `int random_param(int type, int index, int bias)` | `build_r6c_chain.cpp` |
+| `0x8d51233c` | `int random_param(int type, int index, int bias)` | `build_r15_tape.cpp`, `build_r6c_chain.cpp` |
 | `0x8d5168f4` | `void* mixer_values(void)` | `build_r4b_mixer.cpp` |
 | `0x8d516c90` | `void* vu_values(void)` | `build_e_screens.cpp`, `build_r4b_mixer.cpp`, `build_r4b_duck_alone.cpp` |
 | `0x8d51750c` | `const char* param_name(int kind, int index)` | `build_r5_lfopage.cpp` |
@@ -181,10 +181,10 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8f00a870` | `void drop_worker(const void* record, u32 source, u32 destination, i32 position, i32 end, i32 mix)` | `build_d_clip.cpp` |
 | `0x8f00b1d0` | `void split(u32 track, i32 position)` | `build_d_clip.cpp` |
 | `0x8f00c5e0` | `void clipboard_load(void)` | `build_k_clip.cpp` |
-| `0x8f01e3ec` | `i32* track_output(int track)` | `build_b_record.cpp` |
+| `0x8f01e3ec` | `i32* track_output(int track)` | `build_b_record.cpp`, `build_r15_tape.cpp` |
 | `0x8f01e850` | `void solo_writer(void)` | `build_r6g_solo.cpp` |
 | `0x8f01ec34` | `int read_block(int speed, void* state, int rolling)` | `build_b_play.cpp`, `build_r4b_duck_alone.cpp` |
-| `0x8f01f4e0` | `void mixer(int speed, void* state)` | `build_b_play.cpp` |
+| `0x8f01f4e0` | `void mixer(int speed, void* state)` | `build_b_play.cpp`, `build_r15_tape.cpp` |
 | `0x8f01ff94` | `void set_position(i32 position)` | `build_d_clip.cpp` |
 | `0x8fc21280` | `Slot* slot_for_logical(int logical)` | `build_b_play.cpp`, `build_b_xfade.cpp`, `build_r4b_duck.cpp` |
 | `0x8fc218f8` | `void invalidate_range(i32 start, i32 end)` | `build_b_edit.cpp` |

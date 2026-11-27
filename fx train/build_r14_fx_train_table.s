@@ -28,6 +28,7 @@ op1f_boot_table:
     .long 0x00000012, 0x8fc59468, op1f_lfo_param_name, 0x08961d03, 0    /* A call to ours, which answers with the names of the effect the LFO turns and makes the firmware's call for everything else. */
     .long 0x00000012, 0x8fc5a6e8, op1f_lfo_param_name, 0x08961d03, 0    /* A call to ours, which answers with the names of the effect the LFO turns and makes the firmware's call for everything else. */
     .long 0x00000012, 0x8fc5cd6c, op1f_lfo_param_name, 0x08961d03, 0    /* A call to ours, which answers with the names of the effect the LFO turns and makes the firmware's call for everything else. */
+    .long 0x00000011, 0x11a0829a, op1f_tape_mixer, 0x0286c9a3, 0    /* Only while the pack 8 tracks is away: a call to ours, which runs each tape track's train on that track's buffer, adds what the trains changed to the tape's two sums, and then makes the firmware's call. */
 .size op1f_boot_table, .-op1f_boot_table
 .global op1f_boot_table_end
 .type op1f_boot_table_end, STT_OBJECT

@@ -140,6 +140,13 @@
    "sum": "0x08961d03",
    "group": "fx train",
    "name": "In the drawing of the velocity LFO's page: the call that asks for the name over a knob."
+  },
+  {
+   "address": "0x11a0829a",
+   "length": 8,
+   "sum": "0x0286c9a3",
+   "group": "fx train",
+   "name": "In the tape's audio driver: the call of the tape mixer."
   }
  ],
  "image": [],
@@ -256,6 +263,12 @@
      "form": "call",
      "target": "op1f_lfo_param_name",
      "does": "A call to ours, which answers with the names of the effect the LFO turns and makes the firmware's call for everything else."
+    },
+    {
+     "address": "0x11a0829a",
+     "form": "call",
+     "target": "op1f_tape_mixer",
+     "does": "Only while the pack 8 tracks is away: a call to ours, which runs each tape track's train on that track's buffer, adds what the trains changed to the tape's two sums, and then makes the firmware's call."
     }
    ]
   }

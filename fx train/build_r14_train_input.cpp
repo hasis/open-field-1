@@ -96,10 +96,16 @@ static int turn(const Op1fInput* e) {
     return 1;                                                           // the page's knobs are its own
 }
 
+extern "C" int op1f_tape_input(const Op1fInput* e) OP1F_NAMED("op1f_tape_input");   // fx train 19: the tape tracks' trains (build_r15_tape.cpp)
+
 extern "C" int fx_train_input(const Op1fInput* e) OP1F_NAMED("fx_train_input");
 extern "C" int fx_train_input(const Op1fInput* e) {
     if (!e || e->bytes < (u32)INPUT_LEVEL_2) return 0;
     u32 what = e->what, key = e->key;
+    if (e->bytes >= (u32)INPUT_LEVEL_4 && (what == (u32)OP1F_TURN || e->thread == (u32)OP1F_KEY_THREAD)) {   // fx train 19: the mixer's, first
+        int tape = op1f_tape_input(e);
+        if (tape >= 0) return tape;
+    }
     if (what == (u32)OP1F_TURN) return turn(e);
     if (key >= (u32)KEY_PLAY_FIRST && key <= (u32)KEY_PLAY_LAST) return 0;   // maybe the audio thread: nothing here
     if (e->bytes >= (u32)INPUT_LEVEL_4 && e->thread != (u32)OP1F_KEY_THREAD) return 0;

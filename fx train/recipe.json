@@ -20,12 +20,18 @@
     "fx train/build_r14_fx_train_card.s",
     "fx train/build_r14_fx_train_pictures.s",
     "fx train/build_r2_fx_train_needs.s",
-    "fx train/build_r14_train_input.cpp"
+    "fx train/build_r14_train_input.cpp",
+    "fx train/build_r15_tape.cpp"
   ],
   "works_with": [
     {
       "name": "lfo",
       "interface": 3,
+      "needed": false
+    },
+    {
+      "name": "8 tracks",
+      "interface": 2,
       "needed": false
     }
   ],
@@ -40,7 +46,9 @@
     "op1f_chain_touch",
     "op1f_chain_view",
     "op1f_lfofx_extra",
-    "op1f_lfofx_extra_counts"
+    "op1f_lfofx_extra_counts",
+    "op1f_tapetrain_block",
+    "op1f_tapetrain_ext_block"
   ],
   "pictures": [
     {
@@ -115,6 +123,12 @@
               "synth",
               "drum"
             ]
+          },
+          {
+            "name": "tape_train",
+            "files": [
+              "tape"
+            ]
           }
         ]
       },
@@ -124,11 +138,22 @@
         "layer": true,
         "process": null,
         "shown": "fx_train_shown"
+      },
+      {
+        "kind": "memory",
+        "name": "tape-train",
+        "bytes": 35136,
+        "align": 4
       }
     ],
     "input": "fx_train_input"
   },
-  "marks": [],
+  "marks": [
+    {
+      "site": "0x11a0829a",
+      "away": "8 tracks"
+    }
+  ],
   "named": true,
   "sum": true,
   "path": null

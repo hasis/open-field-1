@@ -225,8 +225,10 @@ extern "C" int op1f_patch_pending(int host, int slot, int* out) {
 
 // ---------------------------------------------------------------- the base's word (the display thread, outside the frame function)
 
+extern "C" void op1f_tape_changed(unsigned which, unsigned how) OP1F_NAMED("op1f_tape_changed");
 extern "C" void op1f_patch_changed(unsigned where, unsigned which, unsigned how) OP1F_NAMED("op1f_patch_changed");
 extern "C" void op1f_patch_changed(unsigned where, unsigned which, unsigned how) {
+    if (where == (unsigned)OP1F_KEEP_TAPE) { op1f_tape_changed(which, how); return; }   // fx train 19: the tracks' trains (build_r15_tape.cpp)
     if (which >= (unsigned)SLOTS || how > 31u) return;
     if (where == (unsigned)OP1F_KEEP_SYNTH) told[0][which] |= 1u << how;
     else if (where == (unsigned)OP1F_KEEP_DRUM) told[1][which] |= 1u << how;
