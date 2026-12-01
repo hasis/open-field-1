@@ -1084,6 +1084,7 @@ extern "C" u32 op1f_seq_pitch(u32 note, int cents) OP1F_NAMED("op1f_seq_pitch");
 static int begin(const Op1fCard* card, u32 note, u32 velocity, u32 flags, int cents, int at) {
     if (note > 127u || velocity == 0 || velocity > 127u) return 0;
     int guest = hosted(card);                                                      // base 46h: a hosted sequencer's note goes to its host
+                                                                                   // (base 51h: op1f_note_on_at's too, as a plain note: a sink takes no pitch)
     if (guest >= 0) return to_sink(guest, OP1F_NOTE_BEGINS, note, velocity, flags);
     u32 host;
     int n = playing_for(card, &host);

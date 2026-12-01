@@ -371,7 +371,7 @@ class TheReleaseStep(unittest.TestCase):
 
     def test_a_new_release_changes_its_numbers_and_nothing_else(self):
         named = load("builder", "base-pack.json")
-        version, release = named["version"] + 1, "9.99"
+        version, release = named["version"] + 1, "9.99".ljust(len(named["release"]), "9")   # as long as hasis's own (0.28h): the text's fill stays
         for path, data in build_all.release_numbers(version, release).items():
             before, after = raw(*path.split("/")).decode("utf-8").split("\n"), data.decode("utf-8").split("\n")
             self.assertEqual(len(before), len(after), path)
@@ -379,7 +379,7 @@ class TheReleaseStep(unittest.TestCase):
             self.assertTrue(changed, path)
             for line_before, line_after in changed:
                 self.assertTrue(str(version) in line_after or release in line_after, (path, line_after))
-                self.assertEqual(re.sub(r"[0-9.]+", "#", line_before), re.sub(r"[0-9.]+", "#", line_after), path)
+                self.assertEqual(re.sub(r"[0-9.]+h?", "#", line_before), re.sub(r"[0-9.]+", "#", line_after), path)   # h: hasis's own releases (0.28h)
 
     def test_a_release_out_of_form_is_refused(self):
         with self.assertRaises(ValueError):
