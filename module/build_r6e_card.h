@@ -637,6 +637,7 @@ struct Op1fKey { unsigned bytes, what, host; int key; unsigned note, velocity, s
 //                  unit changes instrument. A STOP may come twice, or with nothing sounding. Once the pack's `run`
 //                  has come back the base ends every note the pack left sounding. A sequencer that is still on is
 //                  ticked again when its instrument is the unit's again
+//   OP1F_RUN_SLOT  0.33h8: only after op1f_seq_slot_changes (below): the synth slot changed
 enum { OP1F_RUN_STOP = 0, OP1F_RUN_ON = 1 };
 
 // A sequencer: what its ask points at. `tick` or `key` must be there; the other three may be 0. What a sequencer
@@ -2297,6 +2298,24 @@ extern "C" int op1f_guest_bends(const Op1fCard* card) OP1F_NAMED("op1f_guest_ben
 // `shown` and handed the keys and knobs as the page on the screen. Guest 0: the host's own page again. Leaving the
 // sequencer's screen ends it. Writes words only: from any call. 1, or OP1F_BAD_NAME (no table of op1f_seq_other's).
 extern "C" int op1f_guest_show(const Op1fCard* card, const Op1fSequencer* guest) OP1F_NAMED("op1f_guest_show");
+// Release 0.33h8 (hasis). A sequencer's settings per synth slot. The base switches the synth to the sequencer each of
+// its eight slots remembers (user/pf/.seqslots), on the key thread, at the first key after the owner comes to a slot.
+//   op1f_seq_slot      the synth slot that switch last applied, 1 to 8; 0 before the first after the start. Reads one
+//                      word: from any thread and any call (a frame function, tick, key, run). It stays what it was
+//                      while the unit is on another instrument
+//   op1f_seq_slot_changes  from now on the card's sequencer's `run` is also called with `how` OP1F_RUN_SLOT (its
+//                      `host` 0, the synth) each time the slot changes while it is the synth's sequencer, after the
+//                      switch, on the key thread and before the next key or tick reaches it: also when the new slot
+//                      remembers the same sequencer (the type does not change), when it remembers none, and while
+//                      the sequencer is off. op1f_seq_slot answers the new slot by then. A guest of a hosting pack is not
+//                      told: it reads op1f_seq_slot. 1, or OP1F_BAD_NAME for a card that has no sequencer. Without the
+//                      call `run` never sees OP1F_RUN_SLOT, so a pack's `run` that takes every `how` but ON for a stop
+//                      stays right. Ask for both weakly to run on an older base too:
+//                        extern "C" unsigned op1f_seq_slot() OP1F_NAMED("op1f_seq_slot") __attribute__((weak));
+//                      and call only when the address is not 0.
+enum { OP1F_RUN_SLOT = 2 };
+extern "C" unsigned op1f_seq_slot() OP1F_NAMED("op1f_seq_slot");
+extern "C" int op1f_seq_slot_changes(const Op1fCard* card) OP1F_NAMED("op1f_seq_slot_changes");
 
 // Base 47: an LFO layer's wave (2026-11-27). Up to here every word is the earlier bases' (base 44's hosted
 // pages last); this part only adds behind it, and an LFO layer without a wave is base 35's. No new level or kind of ask:

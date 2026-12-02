@@ -1380,6 +1380,13 @@ static volatile u32 slot_switched, slot_switched_on, start_on;
 // switches it on only at the first entry of the sequencer's screen, so until then a pack's sequencer (CHERD's Lead,
 // MAQAM) took no key and latched nothing.
 static u32 started_on_done;
+enum { OP1F_RUN_SLOT_ = 2 };                            // OP1F_RUN_SLOT (module/build_r6e_card.h, 0.33h8)
+static volatile u32 slot_applied;                       // 0.33h8: the slot + 1 the key thread last applied, 0 none yet
+static u8 slot_told[SEQ_MOST];                          // 0.33h8: the registrations that asked for OP1F_RUN_SLOT
+static volatile u32 slot_tells;                         // 0.33h8: run(OP1F_RUN_SLOT) calls since the start
+static volatile u32 told_slot;                          // 0.33h8: the last told, for line 23: slot + 1 | (registration + 1) << 8
+static void slot_switch(void* manager, u32 slot, u32 type);
+static void slot_tell();
 extern "C" void op1f_seq_key_up(unsigned key) {
     if (is_note_key(key) || W32(INSTRUMENT) != 0 || W8(CHANGING) != 0) return;
     u32 slot = W32(GUI_SLOT);
@@ -1399,19 +1406,48 @@ extern "C" void op1f_seq_key_up(unsigned key) {
     MASK_OFF(mask);                                     // the display thread may be writing this slot's name
     for (u32 i = 0; i < (u32)NAME_ROOM; ++i) kept[i] = slot_names[slot][i];
     slot_seen = slot;
+    slot_applied = slot + 1u;                           // 0.33h8: op1f_seq_slot
     MASK_ON(mask);
     kept[NAME_ROOM - 1] = 0;
     int type = kept[0] ? type_named(kept) : -1;
-    if (type < 0 || (u32)type == type_of_host(0)) return;
+    if (type >= 0 && (u32)type != type_of_host(0)) slot_switch(manager, slot, (u32)type);
+    slot_tell();                                        // 0.33h8: the synth's sequencer told OP1F_RUN_SLOT, if it asked
+}
+
+// 0.33h4: the switch itself, on the key thread (op1f_seq_key_up).
+static void slot_switch(void* manager, u32 slot, u32 type) {
     u32 on = W8(ON_SYNTH);
     if (!manager) manager = STOCK_SEQ_MANAGER();
     crumb_set(CRUMB_EVENT, (u32)CRUMB_SEQ_SLOT << 16 | (slot + 1u));   // 0.33h3
-    STOCK_SEQ_CHOOSE(manager, (u32)type);
+    STOCK_SEQ_CHOOSE(manager, type);
     if (on) STOCK_SEQ_ON(manager, 1);
     crumb_set(CRUMB_EVENT, (u32)CRUMB_SEQ_SLOT_DONE << 16 | (slot + 1u));
     slot_switched_on = on;
     asm volatile("" : : : "memory");
     slot_switched = slot + 1u;
+}
+
+// 0.33h8: the synth's sequencer, when it is a pack's that asked (op1f_seq_slot_changes), told the slot changed.
+static void slot_tell() {
+    int n = registered_of(type_of_host(0));
+    if (n < 0 || !slot_told[n]) return;
+    call_run(n, 0, OP1F_RUN_SLOT_);
+    told_slot = slot_applied | (u32)(n + 1) << 8;
+    ++slot_tells;
+}
+
+// 0.33h8: a sequencer's settings per synth slot (module/build_r6e_card.h, "Release 0.33h8").
+extern "C" unsigned op1f_seq_slot() OP1F_NAMED("op1f_seq_slot");
+extern "C" unsigned op1f_seq_slot() {
+    return slot_applied;
+}
+
+extern "C" int op1f_seq_slot_changes(const Op1fCard* card) OP1F_NAMED("op1f_seq_slot_changes");
+extern "C" int op1f_seq_slot_changes(const Op1fCard* card) {
+    int n = registration_of_slot(slot_of(card));
+    if (n < 0) return OP1F_BAD_NAME;
+    slot_told[n] = 1;
+    return 1;
 }
 
 // A frame's look at the synth's slot (the display thread); `picked`: a switch was asked for since the last frame. A
@@ -1421,6 +1457,14 @@ static void slots_frame(u32 picked) {
     if (started != 0) {
         start_on = 0;
         STOCK_LOG(3, LOG_FILE, 22, "seq: the synth's sequencer '%s' switched on at the first key after the start (slot %u)", name_of(type_of_host(0)) ? name_of(type_of_host(0)) : "?", started);
+    }
+    u32 told = told_slot;
+    if (told != 0) {
+        told_slot = 0;
+        if (slot_lines < (u32)SLOT_LINES_SAID) {
+            ++slot_lines;
+            STOCK_LOG(3, LOG_FILE, 23, "seq: '%s' told the synth's slot is %u now (run OP1F_RUN_SLOT, %u since the start)", reg[(told >> 8) - 1u].name, told & 0xffu, slot_tells);
+        }
     }
     u32 said = slot_switched;
     if (said != 0) {

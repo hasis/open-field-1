@@ -269,6 +269,22 @@ Each of the eight synth slots (the synth sounds the owner switches between) reme
 
 A sequencer hosted by another (seqhost) is told to stop by its host, as at any pick. Your sequencer's own settings are not touched. The drum keeps one sequencer for all its slots.
 
+The switch is made on the key thread, at the first key the owner releases on the new slot (release 0.33h7: also the first key after the start, which restores the start slot's sequencer and switches a pack's sequencer on).
+
+### Settings per synth slot (release 0.33h8)
+
+A sequencer that keeps its settings per synth slot reads which slot is current and is told when it changes:
+
+| Name | What it does | Threads |
+|------|--------------|---------|
+| `unsigned op1f_seq_slot()` | The synth slot the per-slot switch last applied, 1 to 8; 0 before the first after the start. It stays what it was while the unit is on another instrument. Reads one word. | Any thread, any call (frame function, `tick`, `key`, `run`) |
+| `int op1f_seq_slot_changes(const Op1fCard* card)` | From now on the card's sequencer's `run(0, OP1F_RUN_SLOT)` is called each time the synth slot changes while it is the synth's sequencer: after the switch, before the next key or tick reaches it, also when the new slot remembers the same sequencer (no switch), when it remembers none, and while the sequencer is off. `op1f_seq_slot()` already answers the new slot. Answers 1, or `OP1F_BAD_NAME` for a card with no sequencer. | Call it from your frame function (once); `run` comes on the key thread |
+
+- `OP1F_RUN_SLOT` is 2. A pack that never calls `op1f_seq_slot_changes` never sees it, so a `run` that treats every `how` other than `OP1F_RUN_ON` as a stop stays right.
+- A guest of a hosting sequencer (seqhost) is not told; it reads `op1f_seq_slot()` when it needs to.
+- On an older base, ask for both names weakly and call them only when their address is not 0: `extern "C" unsigned op1f_seq_slot() OP1F_NAMED("op1f_seq_slot") __attribute__((weak));`
+- The base says `seq: '<name>' told the synth's slot is N now (run OP1F_RUN_SLOT, K since the start)` for the first lines.
+
 ## Your sequencer's settings
 
 Store sequencer settings and patterns in your pack's own folder ([level 3](base.md#level-3-folders-files-and-text)), reading them in your frame function into shared words. Never write to the base's internal files or stock firmware settings. `echo` stores its two parameters in `echo.bin` inside a hidden folder (not visible in disk mode). It reads the file on its first frame and writes it once values have changed and remained steady for one second, or when its page closes—and never while disk mode is open.
