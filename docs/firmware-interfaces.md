@@ -207,6 +207,9 @@ These play on the instrument the unit is on: the synth or the drum, by the firmw
 | `0x8fc978fc` | `void* current_player(void)` | The player in that word: the object, or 0. | As `player_word`. |
 | `0x8fc9e818` | `int restart_allowed(void)` | Not 0 when the unit's clock settings let the sequencers' count be set back now, as the firmware's own sequencers ask before they set it back at a first key. | As `note_on`. |
 | `0x8fc9e868` | `void restart(void)` | Sets the sequencers' count back to its start. It takes nothing and gives nothing back. Ask `restart_allowed` first. | As `note_on`. |
+| `0x8c0c18b4` | `void* seq_manager(void)` | The firmware's sequencer manager, the object `seq_choose` and `seq_on` take. It takes nothing. | Ours: the display thread, while the unit is on the synth (release 0.33h2, a sequencer per synth slot). |
+| `0x8c0c14c4` | `void seq_choose(void* manager, u32 type)` | The unit's own pick of a sequencer by its type, for the instrument the unit is on, as its list of sequencers makes it: the sequencer is switched off (the one before stops), the type's name goes into the unit's settings, and the instrument is switched to the type (through the switch our code stands at). The sequencer is left off: `seq_on` switches it on. | As `seq_manager`. |
+| `0x8c0c11b8` | `void seq_on(void* manager, int on)` | Switches the sequencer of the instrument the unit is on on (`on` 1) or off (0), as the unit's own key does: the sequencer's controller is told, and what the unit shows of it follows. | As `seq_manager`. |
 | `0x8fc681a0` | `int overlay_match(void* overlay, u32 screen)` | The matcher of the notice "sequencer off": the function in the word at `0x848d8668`, its table's. `overlay` is the notice's object and `screen` a screen's number. Our code answers in its place for the packs' page and hands it every other call with the arguments as they came. | Ours: in place of the firmware's own call. |
 
 ## The tape's document and its save

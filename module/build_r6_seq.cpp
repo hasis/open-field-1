@@ -1,4 +1,5 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// Base 51h, release 0.33h2 (hasis): a sequencer per synth slot ("a sequencer per synth slot" below), kept in user/pf/.seqslots.
 // Base 46h (hasis): sequencers hosted by a sequencer (module/build_r6e_card.h, "Base 46h ... seqhost: sequencers hosted by a sequencer"). A pack plays another's
 // sequencer through op1f_guest_tick / _key / _run, found with op1f_seq_other; the guest's op1f_note_on and
 // op1f_note_off inside such a call go to the host's sink ("sequencers hosted by a pack" below). Nothing else changes:
@@ -107,6 +108,9 @@ typedef int (*FileSizeFn)(const char* path);
 typedef int (*FileOpenFn)(const char* path, const char* mode);
 typedef int (*FileReadFn)(void* buffer, int size, int count, int descriptor);
 typedef int (*FileCloseFn)(int descriptor);
+typedef void* (*SeqManagerFn)();
+typedef void (*SeqChooseFn)(void* manager, u32 type);
+typedef void (*SeqOnFn)(void* manager, int on);
 
 #ifdef OP1F_HOST
 #include "mock_seq_r5.h"                                // the PC's stand-ins: the firmware's memory and calls, the mask
@@ -140,6 +144,9 @@ extern "C" void op1f_log(int level, const char* file, int line, const char* form
 #define STOCK_FILE_OPEN ((FileOpenFn)0x8fc8a9d8u)
 #define STOCK_FILE_READ ((FileReadFn)0x8fc8a9a8u)
 #define STOCK_FILE_CLOSE ((FileCloseFn)0x8fc8a994u)
+#define STOCK_SEQ_MANAGER ((SeqManagerFn)0x8c0c18b4u)       // 0.33h2: the firmware's sequencer manager, for the two below
+#define STOCK_SEQ_CHOOSE ((SeqChooseFn)0x8c0c14c4u)        // the unit's own pick by type: off, the name into its settings, the switch
+#define STOCK_SEQ_ON ((SeqOnFn)0x8c0c11b8u)                // the sequencer of the instrument the unit is on switched on or off
 #define STOCK_READ_MODE ((const char*)0x848daec0u)         // the firmware's own text "rb", which its open compares
 #define W32(a) (*(volatile u32*)(a))
 #define W8(a) (*(volatile u8*)(a))
@@ -165,7 +172,8 @@ enum : u32 {
     RATIOS = 0x0802be58u,               // 2,400 words, filled at the start: index 1,200 is the ratio 1
     MODE = 0x8400f978u,                 // the current controller: 7 while the sequencer's screen is up
     SCREEN = 0x848d2540u,               // the screen shown
-    POPUP = 0x84c9b3e4u                 // the power popup's byte: 1 while the countdown is on the screen
+    POPUP = 0x84c9b3e4u,                // the power popup's byte: 1 while the countdown is on the screen
+    GUI_SLOT = 0x11904704u              // 0.33h2: the synth slot the owner sees, 0 to 7
 };
 
 enum {
@@ -1225,6 +1233,109 @@ static const char* pack_name(u32 slot) {
     return op1f_cards_2.slots[slot].card->name;
 }
 
+// ---------------------------------------------------------------- a sequencer per synth slot (0.33h2, hasis)
+
+// Each of the eight synth slots remembers, by name, the sequencer last picked for the synth while the owner was on
+// that slot: the firmware's or a pack's. When the owner comes to a slot that remembers one, the synth is switched to it
+// through the unit's own pick (STOCK_SEQ_CHOOSE: the sequencer off, so the one before is stopped and a pack's told
+// OP1F_RUN_STOP with its notes ended; the name into the unit's settings; the switch), and switched on again if it was
+// on (a pack's told OP1F_RUN_ON). A slot that remembers none, or a name nobody on this unit has (its pack is away),
+// leaves the synth's sequencer as it is and the memory as it is, as user/pf/.seq does. The drum's choice stays one for
+// the drum. The memory is the base's file user/pf/.seqslots: eight lines, a slot each, a name or "." for none; a file
+// that is anything else is not used. All of it on the display thread (op1f_seq_frame), only while the unit is on the
+// synth and the firmware is not changing the instrument.
+enum { SYNTH_SLOTS = 8, SLOTS_BYTES = SYNTH_SLOTS * NAME_ROOM, SLOT_LINES_SAID = 64 };
+static const char SLOTS_PATH[] = "user/pf/.seqslots";
+static char slot_names[SYNTH_SLOTS][NAME_ROOM];
+static u32 slot_seen = SYNTH_SLOTS;                     // the slot the last frame on the synth saw: none yet
+static u32 slots_due, slot_lines;
+
+// A name's type on this unit for the synth, a pack's first: -1 when nobody has it.
+static int type_named(const char* name) {
+    u32 count = op1f_seq_registered;
+    for (u32 i = 0; i < count; ++i)
+        if (same_text(name, reg[i].name)) return (int)(TYPE_FIRST + i);
+    for (u32 i = 0; i < (u32)STOCK_TYPES; ++i)
+        if (stock_name(i) && same_text(name, stock_name(i))) return (int)stock_type(i);
+    return -1;
+}
+
+static int slots_parse(const char* text, u32 bytes) {
+    u32 at = 0;
+    for (u32 slot = 0; slot < (u32)SYNTH_SLOTS; ++slot) {
+        char* name = slot_names[slot];
+        u32 n = 0;
+        for (; at < bytes && text[at] != '\n'; ++at) {
+            if (n + 1 >= (u32)NAME_ROOM || !(is_name_char((u8)text[at]) || text[at] == '.')) return 0;
+            name[n++] = text[at];
+        }
+        if (n == 0 || at >= bytes) return 0;
+        ++at;
+        name[n] = 0;
+        if (name[0] == '.') {
+            if (n != 1) return 0;
+            name[0] = 0;
+        }
+    }
+    return at == bytes;
+}
+
+static void slots_read() {
+    char text[SLOTS_BYTES + 1];
+    int size = STOCK_FILE_SIZE(SLOTS_PATH);
+    if (size <= 0 || size > (int)SLOTS_BYTES) return;
+    int descriptor = STOCK_FILE_OPEN(SLOTS_PATH, STOCK_READ_MODE);
+    if (descriptor < 0) return;
+    int got = STOCK_FILE_READ(text, 1, size, descriptor);
+    STOCK_FILE_CLOSE(descriptor);
+    if (got == size && slots_parse(text, (u32)size)) return;
+    for (u32 slot = 0; slot < (u32)SYNTH_SLOTS; ++slot) slot_names[slot][0] = 0;
+    STOCK_LOG(2, LOG_FILE, 19, "seq: the sequencers kept for the synth's slots are not used: the file is not eight lines of a name each");
+}
+
+static void slots_write() {
+    char text[SLOTS_BYTES + 1];
+    u32 n = 0;
+    for (u32 slot = 0; slot < (u32)SYNTH_SLOTS; ++slot) {
+        const char* c = slot_names[slot][0] ? slot_names[slot] : ".";
+        while (*c) text[n++] = *c++;
+        text[n++] = '\n';
+    }
+    int answer = op1f_folders_write_base(SLOTS_PATH, text, n);
+    if (answer == OP1F_NOT_NOW) return;                 // the disk mode is open: at a later frame
+    slots_due = 0;
+    if (answer != (int)n) STOCK_LOG(1, LOG_FILE, 20, "seq: the sequencers of the synth's slots could not be kept: %s", "the disk did not take the file");
+}
+
+// A frame's look at the synth's slot; `picked`: a switch was asked for since the last frame.
+static void slots_frame(u32 picked) {
+    if (W32(INSTRUMENT) != 0 || W8(CHANGING) != 0) return;
+    u32 slot = W32(GUI_SLOT);
+    if (slot >= (u32)SYNTH_SLOTS) return;
+    char* kept = slot_names[slot];
+    if (slot == slot_seen) {                            // a pick while the owner is on the slot: the slot's from now on
+        const char* now = name_of(type_of_host(0));
+        if (picked && now && !same_text(now, kept)) {
+            u32 i = 0;
+            for (; i + 1 < (u32)NAME_ROOM && now[i]; ++i) kept[i] = now[i];
+            kept[i] = 0;
+            slots_due = 1;
+        }
+        return;
+    }
+    slot_seen = slot;
+    int type = kept[0] ? type_named(kept) : -1;
+    if (type < 0 || (u32)type == type_of_host(0)) return;
+    u32 on = W8(ON_SYNTH);
+    void* manager = STOCK_SEQ_MANAGER();
+    STOCK_SEQ_CHOOSE(manager, (u32)type);
+    if (on) STOCK_SEQ_ON(manager, 1);
+    if (slot_lines < (u32)SLOT_LINES_SAID) {
+        ++slot_lines;
+        STOCK_LOG(3, LOG_FILE, 21, "seq: the synth's slot %u has its sequencer '%s' again, switched %s", slot + 1u, kept, on ? "on" : "off");
+    }
+}
+
 static void say_start() {
     for (u32 i = 0; i < aside_count; ++i) {
         const Aside* s = &asides[i];
@@ -1333,6 +1444,7 @@ extern "C" void op1f_seq_frame() {
         say_start();
         switches_seen = op1f_seq_switches;
         say_chosen();
+        slots_read();                                   // 0.33h2
         period_start = now;
         return;
     }
@@ -1355,6 +1467,8 @@ extern "C" void op1f_seq_frame() {
     // The choice is kept once it has stood still for KEPT_STILL frames, so that a list whose every step is a pick writes
     // the file once and not at every step; at once when the power popup comes up with a write waiting.
     if (write_due && (still_frames >= (u32)KEPT_STILL || W8(POPUP) != 0)) keep_choice();
+    slots_frame(still_frames == 0);                     // 0.33h2: a sequencer per synth slot
+    if (slots_due && (still_frames >= (u32)KEPT_STILL || W8(POPUP) != 0)) slots_write();
     if (quiet_popup(&quiet, W8(POPUP) != 0)) {
         say_period(1);                                  // the last moment to say them before the unit is off
     } else if (now - period_start >= (u32)PERIOD_MS) {

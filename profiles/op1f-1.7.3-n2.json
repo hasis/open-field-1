@@ -906,7 +906,7 @@
      "target": "op1f_seq_switch_entry",
      "room": "op1f_seq_switch_room",
      "copies": 8,
-     "does": "A jump to ours, which counts every switch and takes a switch to a sequencer a pack added; every other goes on in the firmware's function (through a trampoline)."
+     "does": "A jump to ours, which counts every switch and takes a switch to a sequencer a pack added; every other goes on in the firmware's function (through a trampoline). Since release 0.33h2 (hasis) the count also tells the base of a pick on a synth slot, which that slot remembers: the base asks the unit's own pick for the slot's sequencer when the owner comes back to the slot."
     },
     {
      "address": "0x8fca1d84",
@@ -1005,7 +1005,7 @@
      "address": "0x11a02ec0",
      "form": "call",
      "target": "op1f_stages_master_before",
-     "does": "A call to ours, which runs the sound stages packs put before the master effect, then makes the load as the firmware did."
+     "does": "A call to ours, which runs the sound stages packs put before the master effect, then makes the load as the firmware did. Since release 0.33h2 (hasis) the stages of all packs together may declare 232,000 cycles a block, for 174,000; one stage 116,000 as before."
     },
     {
      "address": "0x11a02ee0",

@@ -160,7 +160,7 @@ follows the table under _ask_<n>_names, 24 bytes a name, zero padded); keeps 324
 keys of 36 bytes, a name in 32 and its files: 1 synth, 2 drum, 4 tape; the keys left out zero). The word in front of the
 card names op1f_level_6 or op1f_level_7. What a base would leave aside is refused: a kind of a later level, a key such
 an ask has not, a point or a cost or a size or an alignment out of range, a stage that names no memory ask of its card,
-more than sixteen stages or memory asks, stages whose costs come to more than 174000 cycles a block (a stage at the
+more than sixteen stages or memory asks, stages whose costs come to more than 232000 cycles a block (174000 under a base before release 0.33h2; a stage at the
 instrument counted twice: it is called for the synth and for the drum), memory asks of more than 83,623,936 bytes
 together (its 63.75 MiB of spare memory and the 16 MiB it takes of the heap; 117,178,368 with the 95.75 MiB of bases
 41 to 49; 16 MiB before base 41), two
@@ -352,7 +352,7 @@ ASK_ADDRESSES_6 = {3: (("shown", 24), ("process", 40)), 4: (("shown", 24),), 5: 
 STAGE_POINTS = {"instrument": 1, "master_in": 2, "master_out": 3}
 STAGE_POINT_WORDS = {1: "the synth and the drum after their effects", 2: "the master before its effect", 3: "the master after its effect"}
 STAGE_LISTENS = 1                                                # a stage's flag
-STAGE_CYCLES_MOST, STAGE_CYCLES_ALL, STAGES_MOST = 116000, 174000, 16
+STAGE_CYCLES_MOST, STAGE_CYCLES_ALL, STAGES_MOST = 116000, 232000, 16   # 232000 from release 0.33h2 (hasis), 174000 before
 MEMORY_ALIGN_MOST, MEMORIES_MOST = 4096, 16
 # since R19 (base 41): one ask may have 32 MiB (16 MiB before), and a card's asks together the base's spare memory
 # (63.75 MiB, handed out first; 95.75 MiB in bases 41 to 49, before the base kept 32 MiB of it for the OS heap's top-up)

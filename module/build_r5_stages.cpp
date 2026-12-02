@@ -374,7 +374,7 @@ static void enrol() {
             }
             u32 cost = table->point == (u32)OP1F_AT_INSTRUMENT ? table->cycles << 1 : table->cycles;   // the instrument's: the synth's call and the drum's
             if (declared + cost > (u32)CYCLES_ALL) {
-                op1f_log(2, LOG_FILE, 2, "stage: '%s' of '%s' is left aside: %s", name, card->name, "the stages would take more than 174000 cycles a block");
+                op1f_log(2, LOG_FILE, 2, "stage: '%s' of '%s' is left aside: %s", name, card->name, "the stages would take more than 232000 cycles a block");
                 continue;
             }
             if (n == (u32)MOST) {

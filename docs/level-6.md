@@ -72,7 +72,7 @@ The `Op1fBlock` struct and its buffer pointers are valid only for the duration o
 - **Saturate all sums.** Signed overflow wraps to the opposite rail and produces a loud pop. Clamp every sum to full scale.
 - **Keep stack usage under 1 KiB** (`OP1F_STAGE_STACK_MOST`), including all functions called by `process`. `process` runs on the audio thread's small stack below firmware frames. Placing a multi-kilobyte delay buffer on the stack corrupts memory on every block. Allocate delay lines, tables, and buffers in working memory (below) or static pack data.
 
-**Cycle budget.** `"cycles"` declares your stage's maximum CPU cost per block. One 64-frame block has roughly 580,000 CPU cycles total, much of which is consumed by stock firmware. A single stage may declare `1` to `116,000` cycles. Combined declarations across all stages cannot exceed `174,000` cycles per block (`instrument` stages count twice because they run for both synth and drum). Any stage exceeding either limit is ignored at boot with a log message, while the rest of the pack loads normally.
+**Cycle budget.** `"cycles"` declares your stage's maximum CPU cost per block. One 64-frame block has roughly 580,000 CPU cycles total, much of which is consumed by stock firmware. A single stage may declare `1` to `116,000` cycles. Combined declarations across all stages cannot exceed `232,000` cycles per block, about 40% of a block (`instrument` stages count twice because they run for both synth and drum). The combined limit was `174,000` before release 0.33h2 (hasis); only the base enforces it, so a pack needs no rebuild. Any stage exceeding either limit is ignored at boot with a log message, while the rest of the pack loads normally.
 
 The base profiles every call with the hardware cycle counter and enforces your declaration:
 
@@ -278,7 +278,7 @@ Shifting right by 6 before multiplying prevents 32-bit overflow across the full 
 | --- | --- |
 | Insertion points | 3: `instrument` (post-FX), `master_in` (pre-FX), `master_out` (post-FX) |
 | Declared cost per stage | `1` to `116,000` cycles per block |
-| Combined declared cost | `174,000` cycles per block (`instrument` stages counted twice) |
+| Combined declared cost | `232,000` cycles per block (`instrument` stages counted twice); `174,000` before release 0.33h2 |
 | Watchdog disable threshold | 8 calls in 1 second exceeding both `2 × cycles` and `cycles + 20,000`, or 1 call exceeding `290,000` cycles |
 | `process` stack limit | 1 KiB total including callees |
 | Total stages | 16 across all packs |

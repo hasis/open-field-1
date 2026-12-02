@@ -849,6 +849,24 @@
    "what": "Sets the sequencers' count back to its start. It takes nothing and gives nothing back. Ask `restart_allowed` first.",
    "thread": "As `note_on`."
   },
+  "0x8c0c18b4": {
+   "name": "seq_manager",
+   "group": "notes",
+   "what": "The firmware's sequencer manager, the object `seq_choose` and `seq_on` take. It takes nothing.",
+   "thread": "Ours: the display thread, while the unit is on the synth (release 0.33h2, a sequencer per synth slot)."
+  },
+  "0x8c0c14c4": {
+   "name": "seq_choose",
+   "group": "notes",
+   "what": "The unit's own pick of a sequencer by its type, for the instrument the unit is on, as its list of sequencers makes it: the sequencer is switched off (the one before stops), the type's name goes into the unit's settings, and the instrument is switched to the type (through the switch our code stands at). The sequencer is left off: `seq_on` switches it on.",
+   "thread": "As `seq_manager`."
+  },
+  "0x8c0c11b8": {
+   "name": "seq_on",
+   "group": "notes",
+   "what": "Switches the sequencer of the instrument the unit is on on (`on` 1) or off (0), as the unit's own key does: the sequencer's controller is told, and what the unit shows of it follows.",
+   "thread": "As `seq_manager`."
+  },
   "0x8fc681a0": {
    "name": "overlay_match",
    "group": "notes",
