@@ -105,6 +105,11 @@ extern "C" int op1f_seq_standing(Op1fStanding* out) OP1F_NAMED("op1f_seq_standin
 // says its period's lines.
 extern "C" void op1f_seq_frame() OP1F_NAMED("op1f_seq_frame");
 
+// 0.33h4: called by the cards unit at every key's up, on the thread that hands it in, before anything else: at the up
+// of one of the synth's eight slot keys (the key thread, traced in the emulator) the slot's own sequencer is switched to,
+// as the unit's own pick is made, on the key thread. Every other key returns at once.
+extern "C" void op1f_seq_key_up(unsigned key) OP1F_NAMED("op1f_seq_key_up");
+
 // ---- from the notes unit (module/build_r3_notes.cpp), for the cards unit ----
 
 // Called by the cards unit once a frame, on the display thread, beside op1f_seq_frame: at its first call the asks to
