@@ -14,6 +14,7 @@ enum {
     CRUMB_AUDIO,                        // the audio thread: CRUMB_AUDIO_... << 16 | slot + 1 inside a stage, effect or engine
     CRUMB_CALL_IN, CRUMB_CALL_OUT,      // tick, key, run, octave, input, listen, shown: (kind + 1) << 16 | slot + 1, the last begun and the last ended
     CRUMB_EVENT, CRUMB_EVENT_FRAME,     // the base's own last step: CRUMB_PAGE_... or CRUMB_SEQ_... << 16 | slot + 1, and its frame
+    CRUMB_WDOG,                         // 0.33h6: 1 while the watchdog is on (the display thread's), so a system reset is known for its
     CRUMB_WORDS
 };
 enum { CRUMB_MAGIC_WORD = 0x43524d42, CRUMB_AUDIO_STAGE = 1, CRUMB_AUDIO_EFFECT = 2, CRUMB_AUDIO_ENGINE = 3,

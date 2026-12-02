@@ -1734,7 +1734,7 @@ static OP1F_APART void crumb_said() {
         STOCK_LOG(3, LOG_FILE, 60, "crumb: none from the run before (magic 0x%08x, %s): a first start with it, or the memory did not keep it", w[CRUMB_MAGIC], ok & 1u ? "whole" : "not whole");
         return;
     }
-    STOCK_LOG(1, LOG_FILE, 61, "crumb: the run before ended at frame %u (%s), %u ms (%s), on screen %u (%s); words whole 0x%03x of 0x3ff",
+    STOCK_LOG(1, LOG_FILE, 61, "crumb: the run before ended at frame %u (%s), %u ms (%s), on screen %u (%s); words whole 0x%03x of 0x7ff",
               w[CRUMB_FRAME], ok >> CRUMB_FRAME & 1u ? "whole" : "NOT whole", w[CRUMB_MS], ok >> CRUMB_MS & 1u ? "whole" : "NOT whole", w[CRUMB_SCREEN], ok >> CRUMB_SCREEN & 1u ? "whole" : "NOT whole", ok);
     if (ok >> CRUMB_FRAME_CALL & 1u) {
         if (w[CRUMB_FRAME_CALL]) STOCK_LOG(1, LOG_FILE, 62, "crumb: the display thread was INSIDE the frame call of '%s' (slot %u)", crumb_name(w[CRUMB_FRAME_CALL]), w[CRUMB_FRAME_CALL] - 1u);
@@ -1750,11 +1750,13 @@ static OP1F_APART void crumb_said() {
     if ((ok >> CRUMB_EVENT & 1u) && w[CRUMB_EVENT] >> 16 != 0)
         STOCK_LOG(1, LOG_FILE, 65, "crumb: the base's last step: %s, '%s' (or the synth's slot), at frame %u", EVENTS[w[CRUMB_EVENT] >> 16 < 5u ? w[CRUMB_EVENT] >> 16 : 0], crumb_name(w[CRUMB_EVENT] & 0xffffu), w[CRUMB_EVENT_FRAME]);
 }
+static OP1F_APART void wdog_said();                     // 0.33h6: below
 static inline void crumb_frame(u32 frame, u32 ms, u32 screen) {
     static u32 made;
     if (!made) {
         made = 1;
         crumb_said();
+        wdog_said();
         for (u32 i = 1; i < (u32)CRUMB_WORDS; ++i) crumb_put(i, 0);
         crumb_put(CRUMB_MAGIC, (u32)CRUMB_MAGIC_WORD);
         op1f_crumb_on = 1;
@@ -1762,6 +1764,116 @@ static inline void crumb_frame(u32 frame, u32 ms, u32 screen) {
     crumb_set(CRUMB_FRAME, frame);
     crumb_set(CRUMB_MS, ms);
     crumb_set(CRUMB_SCREEN, screen);
+}
+
+// 0.33h6 (issue #69): the watchdog. A unit that stops answering resets itself without a power cut, and the next start
+// names the call it hung in (the crumb above). ADSP-BF70x Hardware Reference: WDOG0 (chapter 22, MMRs table A-78)
+// counts SCLK0 down from WDOG_CNT; at 0 its expiry is the SEC's source 3 (WDOG0_EXP, level). That source is made a
+// fault (SEC_SCTL[3] SEN | FEN, no IEN: no interrupt) and the fault interface asks the RCU for a system reset
+// (SEC_FCTL EN | SREN, RCU_CTL SRSTREQEN): a hardware path, so a hang with interrupts masked is reset too, and
+// nothing of the hung firmware has to run. TE's own restart ends in this very sequence (the OS after its message to
+// the keyboard controller, and the bootloader: RCU_BCODE NOMEMINIT, RCU_CTL SRSTREQEN, SEC_SCTL[3] 6, SEC_FCTL 0x41,
+// WDOG_CNT 0.2 s, WDOG_CTL on, then a spin), so the reset here is the one the unit's restart already makes; NOMEMINIT
+// is set here too, so the boot ROM takes the same path. A system reset puts every unit but the RCU to its defaults (chapter 35), RCU_SVECT0 among
+// them, so the boot ROM, the bootloader and the OS start as after the power switch, the DMC included; the DDR is not
+// powered down, and the unit's own restart (the keyboard controller's reset) already showed the crumb kept across a
+// start that sets the DMC up again. RCU_STAT is kept (SSRST set: a system reset from hardware) and said at the next
+// start beside the crumb, then cleared (write 1 to clear).
+// The display thread: a kick (one store to WDOG_STAT) at the top of every frame. On only after WDOG_AFTER_MS of
+// frames (so not in the start, the packs' loading, nor a door's apply at a start) and while the disk mode is closed,
+// the power popup is down and the door is idle; off (WDEN 0xAD) as soon as one of them is not. The key thread never
+// kicks it: a display thread stuck in a pack's frame call is exactly the hang it is for, and 4 s is about six times
+// the longest gap between two frames in the unit's logs (672 ms).
+// ponytail: SCLK0 taken as CCLK / 4 (CGU_DIV CSEL 2, SYSSEL 4, S0SEL 2 on the unit), checked at the start, no division.
+enum : u32 {
+    WDOG_CTL = 0x20046000u, WDOG_CNT = 0x20046004u, WDOG_STAT = 0x20046008u, WDOG_DISABLED = 0xad0u,   // WDEN (11:4) 0xAD: off; any other value: on
+    RCU_CTL = 0x20000000u, RCU_STAT = 0x20000004u, RCU_SRSTREQEN = 1u << 8, RCU_SSRST = 1u << 2, RCU_BCODE = 0x2000001cu, RCU_NOMEMINIT = 1u << 4,
+    SEC_GCTL = 0x20004000u, SEC_FCTL = 0x20004010u, SEC_FSTAT = 0x20004014u, SEC_SCTL_0 = 0x20004800u, SEC_SOURCES = 106,
+    SEC_EN = 1u, SEC_FCTL_SREN = 1u << 6, SEC_FSTAT_ACT = 1u << 9, SEC_SCTL_FEN = 1u << 1, SEC_SCTL_SEN = 1u << 2, SEC_WDOG = 3,
+    CGU_DIV = 0x2000200cu,
+    WDOG_MS = 4000, WDOG_AFTER_MS = 15000, WDOG_COUNT = WDOG_MS * (CYCLES_PER_MS / 4),
+};
+#ifndef OP1F_WDOG_TEST_SPIN
+#define OP1F_WDOG_TEST_SPIN 0                           // a test build only: 1 the display thread spins inside a pack's frame call, 2 the same with interrupts masked
+#endif
+#define WR32(a, v) (*(volatile u32*)(a) = (v))
+#ifndef OP1F_HOST
+extern "C" int op1f_door_idle() OP1F_NAMED("op1f_door_idle");
+#endif
+static u32 wdog_on, wdog_set, wdog_refused, wdog_was_reset;
+static OP1F_APART void wdog_said() {
+#ifndef OP1F_HOST
+    u32 rcu = RD32(RCU_STAT), on = 0;
+    int whole = crumb_get(CRUMB_MAGIC, &on) && on == (u32)CRUMB_MAGIC_WORD && crumb_get(CRUMB_WDOG, &on);
+    if (!(rcu & RCU_SSRST)) STOCK_LOG(3, LOG_FILE, 66, "watchdog: the run before was not ended by it (RCU_STAT 0x%08x: no system reset)", rcu);
+    else if (whole && on == 1) STOCK_LOG(1, LOG_FILE, 66, "watchdog: the run before was ENDED BY THE WATCHDOG (RCU_STAT 0x%08x: a system reset from its fault): nothing answered for %u ms; the crumb lines above say where it hung", rcu, (u32)WDOG_MS);
+    else STOCK_LOG(3, LOG_FILE, 66, "watchdog: the run before ended in a system reset (RCU_STAT 0x%08x) while the crumb says the watchdog was %s: the firmware's own restart (it ends in the same reset), or the crumb lost", rcu, whole ? "off" : "not known");
+    wdog_was_reset = rcu & RCU_SSRST;
+    if (rcu & RCU_SSRST) WR32(RCU_STAT, RCU_SSRST);    // write 1 to clear: the next start reads its own
+#endif
+}
+// The SEC and the RCU set once, then the counter loaded and started. Refused for good (said once) when the SEC is
+// not on, a fault is active, another source is already a fault (the reset would be its too), source 3 is in use, or
+// the clocks are not the ones the count is for.
+static OP1F_APART void wdog_start() {
+#ifndef OP1F_HOST
+    if (!wdog_set) {
+        u32 div = RD32(CGU_DIV), csel = div & 31u, syssel = div >> 8 & 31u, s0sel = div >> 5 & 7u, other = 0;
+        if (!csel) csel = 32;
+        if (!syssel) syssel = 32;
+        if (!s0sel) s0sel = 8;
+        for (u32 n = 0; n < (u32)SEC_SOURCES; ++n)
+            if (n != (u32)SEC_WDOG && (RD32(SEC_SCTL_0 + 8u * n) & SEC_SCTL_FEN)) other = n + 1u;
+        const char* why = !(RD32(SEC_GCTL) & SEC_EN) ? "the SEC is off" : (RD32(SEC_FSTAT) & SEC_FSTAT_ACT) ? "a fault is active"
+                        : other ? "another source is a fault" : RD32(SEC_SCTL_0 + 8u * SEC_WDOG) ? "source 3 is in use"
+                        : syssel * s0sel != 4u * csel ? "SCLK0 is not CCLK / 4" : 0;
+        if (why) {
+            wdog_refused = 1;
+            STOCK_LOG(1, LOG_FILE, 67, "watchdog: NOT started: %s (CGU_DIV 0x%08x, SEC_FCTL 0x%08x, SEC_FSTAT 0x%08x, source %u)", why, div, RD32(SEC_FCTL), RD32(SEC_FSTAT), other);
+            return;
+        }
+        WR32(RCU_BCODE, RD32(RCU_BCODE) | RCU_NOMEMINIT);   // kept across a system reset only: the boot ROM's L2 left as TE's restart leaves it
+        u32 rcu = RD32(RCU_CTL);
+        if (!(rcu & RCU_SRSTREQEN)) WR32(RCU_CTL, rcu | RCU_SRSTREQEN);
+        WR32(SEC_SCTL_0 + 8u * SEC_WDOG, SEC_SCTL_SEN | SEC_SCTL_FEN);
+        WR32(SEC_FCTL, RD32(SEC_FCTL) | SEC_EN | SEC_FCTL_SREN);
+        wdog_set = 1;
+    }
+    WR32(WDOG_CTL, WDOG_DISABLED);
+    WR32(WDOG_CNT, (u32)WDOG_COUNT);                    // while off: loads WDOG_STAT too
+    WR32(WDOG_CTL, 0);                                  // WDEN 0: on
+    wdog_on = 1;
+    crumb_set(CRUMB_WDOG, 1);
+    STOCK_LOG(3, LOG_FILE, 67, "watchdog: on, %u ms (WDOG_CNT %u of SCLK0); RCU_CTL 0x%08x, RCU_BCODE 0x%08x, SEC_FCTL 0x%08x", (u32)WDOG_MS, (u32)WDOG_COUNT, RD32(RCU_CTL), RD32(RCU_BCODE), RD32(SEC_FCTL));
+#endif
+}
+static inline void wdog_frame(u32 ms) {
+#ifndef OP1F_HOST
+    int want = ms >= (u32)WDOG_AFTER_MS && RD32(DISK_OPEN) == 0 && RD8(POWER_POPUP_SHOWN) == 0 && op1f_door_idle();
+    if (wdog_on && want) {
+        WR32(WDOG_STAT, 0);                             // the kick: WDOG_STAT reloaded from WDOG_CNT
+    } else if (wdog_on) {
+        WR32(WDOG_CTL, WDOG_DISABLED);
+        wdog_on = 0;
+        crumb_set(CRUMB_WDOG, 0);
+        STOCK_LOG(3, LOG_FILE, 67, "watchdog: off (%s)", RD32(DISK_OPEN) ? "the disk mode" : RD8(POWER_POPUP_SHOWN) ? "the power popup" : "the door is busy");
+    } else if (want && !wdog_refused) {
+        wdog_start();
+    }
+#else
+    (void)ms;
+#endif
+}
+static inline void wdog_test_spin(u32 ms) {
+#if OP1F_WDOG_TEST_SPIN
+    if (!wdog_on || wdog_was_reset || ms < (u32)WDOG_AFTER_MS + 30000u) return;
+    STOCK_LOG(1, LOG_FILE, 68, "watchdog: TEST build: the display thread now spins inside this frame call%s", OP1F_WDOG_TEST_SPIN == 2 ? ", interrupts masked" : "");
+    u32 mask;
+    if (OP1F_WDOG_TEST_SPIN == 2) MASK_OFF(mask);
+    for (;;) BARRIER();
+#else
+    (void)ms;
+#endif
 }
 
 // R3: the records of the calls into packs. Around each call: a free place of the table taken, then given back, each in
@@ -3819,6 +3931,7 @@ extern "C" void op1f_cards_frame() {
         state.settled = 1;
         op1f_folders_settle();
     }
+    wdog_frame(state.ms);                                   // 0.33h6: the watchdog kicked (or started, or stopped)
     op1f_door_frame(state.ms);                              // S1: the door's frame work
     u32 top_was = top.shown;                                // R16 (base 38): the picture of this frame, drawn before, still shows the top page
     top_frame(op1f_frame_counter, RD32(CURRENT_MODE));      // S1: the base's top page put up, kept, taken off
@@ -3890,6 +4003,7 @@ extern "C" void op1f_cards_frame() {
         state.calling_sp = stack_here();                    // M3: where this thread's stack stands at the call
         state.calling = i + 1;                              // M3: whose frame function runs, for the files and the text
         crumb_set(CRUMB_FRAME_CALL, i + 1u);                // 0.33h3
+        wdog_test_spin(now.ms);                             // 0.33h6: a test build only
         card->frame(&now);
         crumb_set(CRUMB_FRAME_CALL, 0);
         state.calling = 0;
