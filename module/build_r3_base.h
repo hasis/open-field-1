@@ -107,7 +107,8 @@ extern "C" void op1f_seq_frame() OP1F_NAMED("op1f_seq_frame");
 
 // 0.33h4: called by the cards unit at every key's up, on the thread that hands it in, before anything else: at the up
 // of one of the synth's eight slot keys (the key thread, traced in the emulator) the slot's own sequencer is switched to,
-// as the unit's own pick is made, on the key thread. Every other key returns at once.
+// as the unit's own pick is made, on the key thread. 0.33h7: at every key's up but the note keys': the slot of the start
+// and a slot changed without its key are caught at the next key, and the start's pack sequencer is switched on.
 extern "C" void op1f_seq_key_up(unsigned key) OP1F_NAMED("op1f_seq_key_up");
 
 // ---- from the notes unit (module/build_r3_notes.cpp), for the cards unit ----
