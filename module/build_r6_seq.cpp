@@ -976,6 +976,17 @@ enum { HOSTING_REACH = 8192 };                          // as the cards unit's C
 struct Hosting { u32 busy, host_slot, kind, sp; Op1fNoteSink sink; void* context; };
 static Hosting hosting[SEQ_MOST];
 
+// 0.33h5 (hasis): a host that takes its guests' bends (op1f_guest_bends), by the host's registration; and the guest
+// whose page stands in for the host's (op1f_guest_show): (host registration + 1) | (guest registration + 1) << 8, 0 none.
+enum { OP1F_NOTE_BENDS_ = 2 };                          // OP1F_NOTE_BENDS (module/build_r6e_card.h)
+static u8 bends_taken[SEQ_MOST];
+static volatile u32 guest_shown;
+static int registration_of_slot(int slot) {
+    u32 count = op1f_seq_registered;
+    for (u32 n = 0; n < count; ++n) if (slot >= 0 && reg[n].slot == (u32)slot) return (int)n;
+    return -1;
+}
+
 static int registered_table(const Op1fSequencer* q) {
     u32 count = op1f_seq_registered;
     for (u32 n = 0; n < count; ++n)
@@ -1017,7 +1028,7 @@ static int to_sink(int n, u32 what, u32 note, u32 velocity, u32 flags) {
     op1f_cards_call_in(h->kind, h->host_slot, &kept);
     int answer = h->sink(h->context, what, note, velocity, flags);
     op1f_cards_call_out(h->kind, &kept);
-    ++counts[n][what == (u32)OP1F_NOTE_BEGINS ? C_ONS : C_OFFS];
+    if (what <= (u32)OP1F_NOTE_BEGINS) ++counts[n][what == (u32)OP1F_NOTE_BEGINS ? C_ONS : C_OFFS];
     return answer ? 1 : 0;
 }
 
@@ -1066,6 +1077,31 @@ extern "C" int op1f_guest_key(const Op1fCard* card, const Op1fSequencer* guest, 
 extern "C" int op1f_guest_run(const Op1fCard* card, const Op1fSequencer* guest, unsigned host, unsigned how, Op1fNoteSink sink, void* context) OP1F_NAMED("op1f_guest_run");
 extern "C" int op1f_guest_run(const Op1fCard* card, const Op1fSequencer* guest, unsigned host, unsigned how, Op1fNoteSink sink, void* context) {
     return guest_call(card, guest, OP1F_CALL_RUN, host, 0, how, sink, context);
+}
+
+// 0.33h5: the host's sink takes its guests' bends from now on: what OP1F_NOTE_BENDS, `velocity` the cents as an int.
+// Without it a guest's op1f_note_bend answers 0, as before. 1 taken; OP1F_BAD_NAME for a card with no sequencer.
+extern "C" int op1f_guest_bends(const Op1fCard* card) OP1F_NAMED("op1f_guest_bends");
+extern "C" int op1f_guest_bends(const Op1fCard* card) {
+    int h = registration_of_slot(slot_of(card));
+    if (h < 0) return OP1F_BAD_NAME;
+    bends_taken[h] = 1;
+    return 1;
+}
+
+// 0.33h5: the guest's own page stands in for the sequencer's screen in place of the host's while the host is the
+// chosen sequencer of the instrument the unit is on (op1f_seq_standing); guest 0: the host's page again. Leaving the
+// sequencer's screen ends it. Only words are written (any thread): the cards unit places the page at its next frame,
+// tells the guest's `shown` and hands it the keys and knobs as to the page on the screen. 1 taken, else OP1F_BAD_NAME.
+extern "C" int op1f_guest_show(const Op1fCard* card, const Op1fSequencer* guest) OP1F_NAMED("op1f_guest_show");
+extern "C" int op1f_guest_show(const Op1fCard* card, const Op1fSequencer* guest) {
+    int slot = slot_of(card), h = registration_of_slot(slot);
+    if (h < 0) return OP1F_BAD_NAME;
+    if (!guest) { guest_shown = 0; return 1; }
+    int n = registered_table(guest);
+    if (n < 0 || reg[n].slot == (u32)slot) return OP1F_BAD_NAME;
+    guest_shown = (u32)(h + 1) | (u32)(n + 1) << 8;
+    return 1;
 }
 
 // ---------------------------------------------------------------- notes out, for a pack
@@ -1179,7 +1215,11 @@ extern "C" u32 op1f_seq_pitch(u32 note, int cents) {
 
 extern "C" int op1f_note_bend(const Op1fCard* card, unsigned note, int cents) {
     if (note > 127u) return 0;
-    if (hosted(card) >= 0) return 0;                                               // base 46h: a hosted sequencer bends nothing
+    int guest = hosted(card);                                                      // base 46h: a hosted sequencer bends nothing
+    if (guest >= 0) {                                                              // 0.33h5: unless its host takes bends
+        int h = registration_of_slot((int)hosting[guest].host_slot);
+        return h >= 0 && bends_taken[h] ? to_sink(guest, OP1F_NOTE_BENDS_, note, (u32)cents, 0) : 0;
+    }
     u32 host;
     if (playing_for(card, &host) < 0) return 0;
     // The bend is asked on the synth only: the instrument word first, then the synth's list of this pack's notes.
@@ -1210,10 +1250,12 @@ extern "C" int op1f_seq_restart(const Op1fCard* card) {
 // ---------------------------------------------------------------- for the cards unit
 
 extern "C" int op1f_seq_standing(Op1fStanding* out) {
-    if (W32(MODE) != (u32)SEQ_MODE) return 0;
+    if (W32(MODE) != (u32)SEQ_MODE) { guest_shown = 0; return 0; }                // 0.33h5: off the screen, the host's page next time
     u32 host = host_now();
     int n = registered_of(type_of_host(host));
     if (n < 0) return 0;
+    u32 shown = guest_shown, g = (shown >> 8) - 1u;                                 // 0.33h5: the host's guest in its place
+    if (shown && (shown & 0xffu) == (u32)n + 1u && g < op1f_seq_registered && serves(g, host)) n = (int)g;
     u32 how = 0;
     if (W8(host == 0 ? ON_SYNTH : ON_DRUM) == 0) how |= OP1F_SHOWN_OFF;
     if (overlay_covered != 0) how |= OP1F_SHOWN_COVERED;

@@ -16,7 +16,7 @@ static Op1fAsk GUEST_ASKS[1], HOST_ASKS[1], SOLO_ASKS[1];
 static Op1fSequencer GUEST_SEQ, HOST_SEQ, SOLO_SEQ;
 
 // The guest: a key down is taken and remembered; at its next tick the note sounds, two ticks later it ends.
-static int guest_note = -1, guest_due = 0, guest_sounding = -1, guest_off_due = 0, guest_answer = -2;
+static int guest_note = -1, guest_due = 0, guest_sounding = -1, guest_off_due = 0, guest_answer = -2, guest_bent = -2, host_bent = 0;
 static unsigned guest_runs;
 static int guest_key(const Op1fKey* e) {
     if (e->what != (u32)OP1F_DOWN) return 1;
@@ -26,7 +26,7 @@ static int guest_key(const Op1fKey* e) {
 }
 static void guest_tick(const Op1fTick* t) {
     if (guest_sounding >= 0 && (int)t->count >= guest_off_due) { op1f_note_off(&GUEST, (unsigned)guest_sounding, 0); guest_sounding = -1; }
-    if (guest_due) { guest_due = 0; guest_answer = op1f_note_on(&GUEST, (unsigned)guest_note, 90, 0); guest_sounding = guest_note; guest_off_due = (int)t->count + 2; }
+    if (guest_due) { guest_due = 0; guest_answer = op1f_note_on(&GUEST, (unsigned)guest_note, 90, 0); guest_bent = op1f_note_bend(&GUEST, (unsigned)guest_note, -50); guest_sounding = guest_note; guest_off_due = (int)t->count + 2; }
 }
 static void guest_run(unsigned, unsigned) { ++guest_runs; guest_due = 0; guest_sounding = -1; }
 
@@ -38,6 +38,7 @@ static bool sink_nest;
 static int host_sink(void* context, unsigned what, unsigned note, unsigned velocity, unsigned) {
     assert(context == &HOST);
     if (sink_nest) { Op1fTick t = { 32, 0, 0, 0, 12000, 5208, 0, 0 }; sink_inner = op1f_guest_tick(&HOST, host_guest, &t, host_sink, &HOST); }
+    if (what == (u32)OP1F_NOTE_BENDS_) { assert((int)velocity == -50); return host_bent = op1f_note_bend(&HOST, note + 7, (int)velocity); }   // 0.33h5
     return what == (u32)OP1F_NOTE_BEGINS ? op1f_note_on(&HOST, note + 7, velocity, 0) : op1f_note_off(&HOST, note + 7, 0);
 }
 static int host_key(const Op1fKey* e) {
@@ -87,6 +88,7 @@ int main() {
     assert(played() == "");
     pulses(1);
     assert(guest_answer == 1 && played() == "+65/90");  // key 5 plays 58, a fifth up 65
+    assert(guest_bent == 0 && host_bent == 0);           // 0.33h5: a host that never asked for bends gets none
     pulses(2);
     assert(played() == "-65");
     // A key the guest lets go: the host plays it straight; its up is not the guest's.
@@ -127,6 +129,27 @@ int main() {
     assert(played() == "+60/90");
     sim_seq_stop();
     assert(played() == "-60");
+    // 0.33h5: a host that takes bends: the guest's bend reaches the sink, which moves its own note.
+    assert(op1f_guest_bends(&HOST) == 1 && op1f_guest_bends(0) == OP1F_BAD_NAME);
+    host_guest = &GUEST_SEQ; sim_seq_choose(1, h); sim_seq_stop(); played();         // the guest no longer the drum's
+    sim_seq_choose(0, h);
+    sim_seq_key(5, 100, 1); pulses(1);
+    assert(played() == "+65/90" && guest_bent == 1 && host_bent == 1);
+    sim_seq_stop(); played();
+
+    // 0.33h5: the guest's page stands in for the host's while the host is chosen and its screen up; leaving ends it.
+    sim_seq_choose(0, h); W32(MODE) = SEQ_MODE;
+    Op1fStanding st;
+    assert(op1f_seq_standing(&st) && st.slot == reg[h].slot);
+    assert(op1f_guest_show(&HOST, &HOST_SEQ) == OP1F_BAD_NAME && op1f_guest_show(&HOST, &GUEST_SEQ) == 1);
+    assert(op1f_seq_standing(&st) && st.slot == reg[g].slot && st.where == 0);
+    assert(op1f_guest_show(&HOST, 0) == 1 && op1f_seq_standing(&st) && st.slot == reg[h].slot);
+    op1f_guest_show(&HOST, &GUEST_SEQ);
+    W32(MODE) = 0; assert(!op1f_seq_standing(&st));
+    W32(MODE) = SEQ_MODE; assert(op1f_seq_standing(&st) && st.slot == reg[h].slot);   // the host's own page again
+    op1f_guest_show(&HOST, &SOLO_SEQ); sim_seq_choose(1, h);                          // the drum: a synth-only guest never stands in
+    assert(op1f_seq_standing(&st) && st.slot == reg[h].slot);
+    sim_seq_stop(); played(); W32(MODE) = 0;
     (void)s;
     printf("seqhost host test: ok\n");
     return 0;

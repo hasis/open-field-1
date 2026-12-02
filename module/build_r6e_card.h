@@ -2286,6 +2286,18 @@ extern "C" int op1f_guest_tick(const Op1fCard* card, const Op1fSequencer* guest,
 extern "C" int op1f_guest_key(const Op1fCard* card, const Op1fSequencer* guest, const Op1fKey* event, Op1fNoteSink sink, void* context) OP1F_NAMED("op1f_guest_key");
 extern "C" int op1f_guest_run(const Op1fCard* card, const Op1fSequencer* guest, unsigned host, unsigned how, Op1fNoteSink sink, void* context) OP1F_NAMED("op1f_guest_run");
 
+// Release 0.33h5 (hasis). A host whose sink takes its guests' bends: from this call on, a guest's op1f_note_bend inside a
+// hosted call reaches the sink as `what` OP1F_NOTE_BENDS, the note, and the cents (-4800 to 4800) in `velocity` as an
+// int; the sink answers 1 when it moved a note. Without the call a guest's bend answers 0, as before. 1, or
+// OP1F_BAD_NAME for a card that has no sequencer. A host that calls it handles OP1F_NOTE_BENDS in its sink.
+enum { OP1F_NOTE_BENDS = 2 };
+extern "C" int op1f_guest_bends(const Op1fCard* card) OP1F_NAMED("op1f_guest_bends");
+// Release 0.33h5. The guest's own page in place of the host's: while the host is the chosen sequencer of the instrument
+// the unit is on and its screen is up, the page that stands in for the sequencer's screen is the guest's, told by its
+// `shown` and handed the keys and knobs as the page on the screen. Guest 0: the host's own page again. Leaving the
+// sequencer's screen ends it. Writes words only: from any call. 1, or OP1F_BAD_NAME (no table of op1f_seq_other's).
+extern "C" int op1f_guest_show(const Op1fCard* card, const Op1fSequencer* guest) OP1F_NAMED("op1f_guest_show");
+
 // Base 47: an LFO layer's wave (2026-11-27). Up to here every word is the earlier bases' (base 44's hosted
 // pages last); this part only adds behind it, and an LFO layer without a wave is base 35's. No new level or kind of ask:
 // level stays 10.
