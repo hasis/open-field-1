@@ -158,6 +158,7 @@
 
 #include "build_b64_more.h"                             // base 65: the more unit's names, and with them module/build_r6e_card.h, first
 #include "build_r6d_base.h"                            // R6d: base 28's shared names, level 9's and level 10's
+#include "build_crumb.h"                               // 0.33h3: the crumb of the call that was running
 #ifdef __GNUC__
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"     // the gate's half for the power popup: this unit is handed no frame to see it by
@@ -775,7 +776,9 @@ static void run(Effect* e, u32 place, int* left, int* right, const int* values, 
         }
     }
     u32 began = cycles_now();
+    crumb_set(CRUMB_AUDIO, (u32)CRUMB_AUDIO_EFFECT << 16 | (e->slot + 1u));   // 0.33h3
     e->table->process(&block.block);
+    crumb_set(CRUMB_AUDIO, 0);
     account(b, e, began, cycles_now() - began);
     more_nest = nest;
     if (mono)

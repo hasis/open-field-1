@@ -103,6 +103,7 @@
 #include "build_r17_sample.h"                           // base 48: op1f_sample_crc8, the CRC-32 of eight bytes as the base's table holds a site's
 #include "build_r36_hidden.h"                           // R36: the records of the sounds the base wrote, and what the hidden-folders unit asks
 #include "build_b59_extra_limits.h"                     // Base 59: extra sounds: OP1F_EXTRAS, how many at once
+#include "build_crumb.h"                               // 0.33h3: the crumb of the call that was running
 #ifdef __GNUC__
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"     // the gate's half for the power popup: this unit is handed no frame to see it by
@@ -739,7 +740,9 @@ static u32 voice_render(Voice* self, int* out, const u32* words) {
     block.state = e->voice_bytes ? (void*)((x ? e->state_x[w] : e->state) + e->stride * self->voice) : 0;
     self->stereo = stereo;
     u32 began = cycles_now();
+    crumb_set(CRUMB_AUDIO, (u32)CRUMB_AUDIO_ENGINE << 16 | (e->slot + 1u));   // 0.33h3
     e->table->render(&block);
+    crumb_set(CRUMB_AUDIO, 0);
     u32 took = cycles_now() - began;
     if (x == 0) account(e, began, took);
     else if (took > CYCLES_OFF) {                                                   // Base 59: the extra's renders are not counted; one

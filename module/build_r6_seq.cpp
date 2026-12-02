@@ -76,6 +76,7 @@
 // PC as it is, with OP1F_HOST defined (for tests this tree does not hold).
 
 #include "build_r6_base.h"                             // R5: level 5's names (build_r3_base.h) and the effects unit's; R6: and the engines unit's
+#include "build_crumb.h"                               // 0.33h3: the crumb of the call that was running
 #include "build_q_quiet.h"
 
 typedef unsigned int u32;
@@ -1328,8 +1329,10 @@ static void slots_frame(u32 picked) {
     if (type < 0 || (u32)type == type_of_host(0)) return;
     u32 on = W8(ON_SYNTH);
     void* manager = STOCK_SEQ_MANAGER();
+    crumb_set(CRUMB_EVENT, (u32)CRUMB_SEQ_SLOT << 16 | (slot + 1u));   // 0.33h3
     STOCK_SEQ_CHOOSE(manager, (u32)type);
     if (on) STOCK_SEQ_ON(manager, 1);
+    crumb_set(CRUMB_EVENT, (u32)CRUMB_SEQ_SLOT_DONE << 16 | (slot + 1u));
     if (slot_lines < (u32)SLOT_LINES_SAID) {
         ++slot_lines;
         STOCK_LOG(3, LOG_FILE, 21, "seq: the synth's slot %u has its sequencer '%s' again, switched %s", slot + 1u, kept, on ? "on" : "off");
