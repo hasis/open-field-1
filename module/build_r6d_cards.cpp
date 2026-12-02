@@ -545,6 +545,7 @@
 #include "build_q_quiet.h"
 #include "build_r9_hold.h"                             // R9 (base 33): the rule of a page that holds its picture
 #include "build_r12_parts.h"                           // R12 (base 36): the parts to hide while a held page's rectangles are drawn again
+#include "build_crumb.h"                               // 0.33h3: the crumb of the call that was running
 
 typedef unsigned int u32;
 typedef unsigned char u8;
@@ -1710,6 +1711,59 @@ static inline void hold_changed_by() {
     if (page != 0 && op1f_cards_calling() == page) parts.own = parts.own + 1u;
 }
 
+// 0.33h3: the crumb (module/build_crumb.h). The base's own steps, and once a frame the frame's words; at the first
+// frame what the last run left is said, each word that is whole, and the place is made new. The display thread.
+#if defined(__bfin__) || defined(__BFIN__) || defined(__ADSPBLACKFIN__)
+extern "C" volatile unsigned op1f_crumb_on asm("op1f_crumb_on");
+volatile unsigned op1f_crumb_on = 0;
+#endif
+static OP1F_APART const char* crumb_name(u32 slot1) {
+    return slot1 != 0 && slot1 <= state.seen ? op1f_cards_2.slots[slot1 - 1u].card->name : "?";
+}
+static inline void crumb_event(u32 what, u32 slot1) {
+    crumb_set(CRUMB_EVENT, what << 16 | slot1);
+    crumb_set(CRUMB_EVENT_FRAME, op1f_frame_counter);
+}
+static OP1F_APART void crumb_said() {
+    static const char* const CALLS[8] = {"?", "tick", "key", "run", "octave", "input", "listen", "shown"};
+    static const char* const AUDIO[4] = {"?", "stage", "effect", "engine"};
+    static const char* const EVENTS[5] = {"?", "a page opened", "a page closed", "the seq slot switch BEGUN", "the seq slot switch done"};
+    u32 w[CRUMB_WORDS], ok = 0;
+    for (u32 i = 0; i < (u32)CRUMB_WORDS; ++i) ok |= (u32)crumb_get(i, &w[i]) << i;
+    if (!(ok & 1u) || w[CRUMB_MAGIC] != (u32)CRUMB_MAGIC_WORD) {
+        STOCK_LOG(3, LOG_FILE, 60, "crumb: none from the run before (magic 0x%08x, %s): a first start with it, or the memory did not keep it", w[CRUMB_MAGIC], ok & 1u ? "whole" : "not whole");
+        return;
+    }
+    STOCK_LOG(1, LOG_FILE, 61, "crumb: the run before ended at frame %u (%s), %u ms (%s), on screen %u (%s); words whole 0x%03x of 0x3ff",
+              w[CRUMB_FRAME], ok >> CRUMB_FRAME & 1u ? "whole" : "NOT whole", w[CRUMB_MS], ok >> CRUMB_MS & 1u ? "whole" : "NOT whole", w[CRUMB_SCREEN], ok >> CRUMB_SCREEN & 1u ? "whole" : "NOT whole", ok);
+    if (ok >> CRUMB_FRAME_CALL & 1u) {
+        if (w[CRUMB_FRAME_CALL]) STOCK_LOG(1, LOG_FILE, 62, "crumb: the display thread was INSIDE the frame call of '%s' (slot %u)", crumb_name(w[CRUMB_FRAME_CALL]), w[CRUMB_FRAME_CALL] - 1u);
+        else STOCK_LOG(1, LOG_FILE, 62, "crumb: the display thread was in no pack's frame call (the unit's own drawing, or the base's)");
+    }
+    if (ok >> CRUMB_AUDIO & 1u) {
+        if (w[CRUMB_AUDIO]) STOCK_LOG(1, LOG_FILE, 63, "crumb: the audio thread was INSIDE the %s of '%s' (slot %u)", AUDIO[w[CRUMB_AUDIO] >> 16 & 3u], crumb_name(w[CRUMB_AUDIO] & 0xffffu), (w[CRUMB_AUDIO] & 0xffffu) - 1u);
+        else STOCK_LOG(1, LOG_FILE, 63, "crumb: the audio thread was in no pack's stage, effect or engine");
+    }
+    if ((ok >> CRUMB_CALL_IN & 1u) && (ok >> CRUMB_CALL_OUT & 1u))
+        STOCK_LOG(1, LOG_FILE, 64, "crumb: the last call begun: %s of '%s'; the last ended: %s of '%s'%s", CALLS[w[CRUMB_CALL_IN] >> 16 & 7u], crumb_name(w[CRUMB_CALL_IN] & 0xffffu),
+                  CALLS[w[CRUMB_CALL_OUT] >> 16 & 7u], crumb_name(w[CRUMB_CALL_OUT] & 0xffffu), w[CRUMB_CALL_IN] != w[CRUMB_CALL_OUT] ? " (they differ: the one begun may not have ended)" : "");
+    if ((ok >> CRUMB_EVENT & 1u) && w[CRUMB_EVENT] >> 16 != 0)
+        STOCK_LOG(1, LOG_FILE, 65, "crumb: the base's last step: %s, '%s' (or the synth's slot), at frame %u", EVENTS[w[CRUMB_EVENT] >> 16 < 5u ? w[CRUMB_EVENT] >> 16 : 0], crumb_name(w[CRUMB_EVENT] & 0xffffu), w[CRUMB_EVENT_FRAME]);
+}
+static inline void crumb_frame(u32 frame, u32 ms, u32 screen) {
+    static u32 made;
+    if (!made) {
+        made = 1;
+        crumb_said();
+        for (u32 i = 1; i < (u32)CRUMB_WORDS; ++i) crumb_put(i, 0);
+        crumb_put(CRUMB_MAGIC, (u32)CRUMB_MAGIC_WORD);
+        op1f_crumb_on = 1;
+    }
+    crumb_set(CRUMB_FRAME, frame);
+    crumb_set(CRUMB_MS, ms);
+    crumb_set(CRUMB_SCREEN, screen);
+}
+
 // R3: the records of the calls into packs. Around each call: a free place of the table taken, then given back, each in
 // one masked instant; what is kept is the place + 1 (0: none taken) and the stack pointer written. Calls on other
 // threads may begin and end in any order between the two. Out of line: the place recorded is the one inside
@@ -1732,6 +1786,7 @@ extern "C" OP1F_APART void op1f_cards_call_in(unsigned kind, unsigned slot, Op1f
     if (place == 0) records_missed = records_missed + 1u;                          // every place taken: no record, so the call's notes are refused
     MASK_ON(mask);
     kept->who = place;
+    crumb_set(CRUMB_CALL_IN, (kind + 1u) << 16 | (slot + 1u));                      // 0.33h3
 }
 
 extern "C" OP1F_APART void op1f_cards_call_out(unsigned kind, const Op1fCallKept* kept) {
@@ -1739,6 +1794,7 @@ extern "C" OP1F_APART void op1f_cards_call_out(unsigned kind, const Op1fCallKept
     (void)kind;
     if (place == 0 || place > (u32)RECORDS_MOST) return;
     MASK_OFF(mask);
+    crumb_set(CRUMB_CALL_OUT, (records[place - 1u].kind + 1u) << 16 | records[place - 1u].who);   // 0.33h3
     records[place - 1u].thread = 0;                                                 // R17: the input call's mark cleared with it
     records[place - 1u].who = 0;                                                    // exactly the place this call took
     MASK_ON(mask);
@@ -1995,6 +2051,7 @@ extern "C" void op1f_page_close(const Op1fCard* card) {
 
 // A page closed, said by its pack's name.
 static OP1F_APART void said_closed(u32 slot, u32 why) {
+    crumb_event(CRUMB_PAGE_CLOSED, slot + 1u);
     STOCK_LOG(3, LOG_FILE, 8, "page: '%s' closed: %s; %u opened since the start", op1f_cards_2.slots[slot].card->name, closed_why(why), state.opened);
 }
 
@@ -2489,6 +2546,7 @@ static OP1F_APART void page_frame(u32 frame, u32 mode) {
         pages.mode = mode;                                                          // R1
         stay_shown();                                                               // R4b
         request_screen();
+        crumb_event(CRUMB_PAGE_OPENED, want);
         STOCK_LOG(3, LOG_FILE, 7, "page: '%s' opened in mode %u, its document at 0x%08x under screen %u, %s", op1f_cards_2.slots[want - 1].card->name, mode,
                   (u32)document, (u32)PAGE_SCREEN, state.own_made ? "the base's own" : "another unit's");
         return;
@@ -2510,6 +2568,7 @@ static OP1F_APART void page_frame(u32 frame, u32 mode) {
             away_keep(mode);                                                        // R4c: the page that waited is set aside, not closed
         } else {
             u32 how = pages.shown_how == (u32)HOW_OPEN ? (u32)CLOSED_BY_OTHER : pages.mode != mode ? (u32)CLOSED_BY_MODE : (u32)CLOSED_BY_PACK;
+            crumb_event(CRUMB_PAGE_CLOSED, state.shown);
             STOCK_LOG(3, LOG_FILE, 8, "page: '%s' closed: %s; %u opened since the start", op1f_cards_2.slots[state.shown - 1].card->name, closed_why(how), state.opened);
         }
         screen[SCREEN_DOCUMENT] = (u32)document;
@@ -2522,6 +2581,7 @@ static OP1F_APART void page_frame(u32 frame, u32 mode) {
         BARRIER();                                                                  // the document is in place before our call in the request answers 77
         op1f_page_screen_mode = mode + 1u;
         request_screen();
+        crumb_event(CRUMB_PAGE_OPENED, want);
         STOCK_LOG(3, LOG_FILE, 7, "page: '%s' opened in mode %u, its document at 0x%08x under screen %u, %s", op1f_cards_2.slots[want - 1].card->name, mode,
                   (u32)document, (u32)PAGE_SCREEN, state.own_made ? "the base's own" : "another unit's");
         return;
@@ -2537,6 +2597,7 @@ static OP1F_APART void page_frame(u32 frame, u32 mode) {
     state.shown = 0;
     ++state.closes;
     request_screen();
+    crumb_event(CRUMB_PAGE_CLOSED, was);
     STOCK_LOG(3, LOG_FILE, 8, "page: '%s' closed: %s; %u opened since the start", op1f_cards_2.slots[was - 1].card->name, closed_why(why), state.opened);
 }
 
@@ -3792,6 +3853,7 @@ extern "C" void op1f_cards_frame() {
     now.ms = state.ms;
     now.mode = RD32(CURRENT_MODE);
     now.screen = RD32(CURRENT_SCREEN);
+    crumb_frame(now.frame, now.ms, now.screen);             // 0.33h3: the crumb (module/build_crumb.h)
     now.shift = STOCK_SHIFT() != 0 ? 1u : 0u;
     now.popup = RD8(POWER_POPUP_SHOWN) != 0 ? 1u : 0u;
     page_frame(now.frame, now.mode);
@@ -3826,7 +3888,9 @@ extern "C" void op1f_cards_frame() {
         u32 before = stamp();
         state.calling_sp = stack_here();                    // M3: where this thread's stack stands at the call
         state.calling = i + 1;                              // M3: whose frame function runs, for the files and the text
+        crumb_set(CRUMB_FRAME_CALL, i + 1u);                // 0.33h3
         card->frame(&now);
+        crumb_set(CRUMB_FRAME_CALL, 0);
         state.calling = 0;
         u32 took = microseconds(stamp() - before);
         ++m->calls;

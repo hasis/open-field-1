@@ -83,6 +83,7 @@
 
 #include "build_r6d_base.h"                             // R6d: level 9's names, and level 10's
 #include "build_r17_sample.h"                           // base 48: op1f_sample_crc8, the CRC-32 of eight bytes as the base's table holds a site's
+#include "build_crumb.h"                               // 0.33h3: the crumb of the call that was running
 #ifdef __GNUC__
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"     // the gate's half for the power popup: this unit is handed no frame to see it by
@@ -628,7 +629,9 @@ static u32 voice_render(Voice* self, int* out, const u32* words) {
     block.state = e->voice_bytes ? (void*)(e->state + e->stride * self->voice) : 0;
     self->stereo = stereo;
     u32 began = cycles_now();
+    crumb_set(CRUMB_AUDIO, (u32)CRUMB_AUDIO_ENGINE << 16 | (e->slot + 1u));   // 0.33h3
     e->table->render(&block);
+    crumb_set(CRUMB_AUDIO, 0);
     account(e, began, cycles_now() - began);
     return 0;
 }

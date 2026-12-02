@@ -70,6 +70,7 @@
 // through a header of the PC's own (for tests this tree does not hold).
 
 #include "build_r5_base.h"
+#include "build_crumb.h"                               // 0.33h3: the crumb of the call that was running
 #ifdef __GNUC__
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"     // the gate's half for the power popup: this unit is handed no frame to see it by
@@ -238,7 +239,9 @@ extern "C" void op1f_stages_run(u32 place) {
         block.block = *calls;
         *calls = block.block + 1u;
         u32 began = cycles_now();
+        crumb_set(CRUMB_AUDIO, (u32)CRUMB_AUDIO_STAGE << 16 | (s->slot + 1u));   // 0.33h3
         s->process(&block);
+        crumb_set(CRUMB_AUDIO, 0);
         account(s, began, cycles_now() - began);
     }
 }
