@@ -1243,12 +1243,21 @@ static const char* pack_name(u32 slot) {
 // on (a pack's told OP1F_RUN_ON). A slot that remembers none, or a name nobody on this unit has (its pack is away),
 // leaves the synth's sequencer as it is and the memory as it is, as user/pf/.seq does. The drum's choice stays one for
 // the drum. The memory is the base's file user/pf/.seqslots: eight lines, a slot each, a name or "." for none; a file
-// that is anything else is not used. All of it on the display thread (op1f_seq_frame), only while the unit is on the
-// synth and the firmware is not changing the instrument.
+// that is anything else is not used. Only while the unit is on the synth and the firmware is not changing the instrument.
+//
+// 0.33h4: the switch on the key thread. 0.33h2 and 0.33h3 made it on the display thread, in the frame that first saw
+// the new slot: the unit's own pick (seq_choose: the settings' write under the documents' lock, the stop of the one
+// before with its notes ended, the switch, seq_on and a pack's run(ON)) then ran beside the key thread, which was still
+// loading the slot and handing the owner's keys to the new sequencer, and the sequencer thread's ticks; the unit's own
+// pick only ever runs on the key thread. Two freezes (2026-12-02, 12:06 and 12:18) came after such a switch. Now the
+// key thread makes it, at the up of the slot key whose down changed the slot (op1f_seq_key_up; the firmware writes the
+// slot inside that key's down, on the same thread, so at its up the slot is the new one). The display thread keeps the
+// rest: a pick on the slot remembered, the file written, the line said. A slot changed by anything but its key (a
+// sound loaded by MIDI) switches nothing, as before 0.33h2.
 enum { SYNTH_SLOTS = 8, SLOTS_BYTES = SYNTH_SLOTS * NAME_ROOM, SLOT_LINES_SAID = 64 };
 static const char SLOTS_PATH[] = "user/pf/.seqslots";
 static char slot_names[SYNTH_SLOTS][NAME_ROOM];
-static u32 slot_seen = SYNTH_SLOTS;                     // the slot the last frame on the synth saw: none yet
+static volatile u32 slot_seen = SYNTH_SLOTS;            // 0.33h4: the slot the key thread last saw: none yet
 static u32 slots_due, slot_lines;
 
 // A name's type on this unit for the synth, a pack's first: -1 when nobody has it.
@@ -1308,23 +1317,26 @@ static void slots_write() {
     if (answer != (int)n) STOCK_LOG(1, LOG_FILE, 20, "seq: the sequencers of the synth's slots could not be kept: %s", "the disk did not take the file");
 }
 
-// A frame's look at the synth's slot; `picked`: a switch was asked for since the last frame.
-static void slots_frame(u32 picked) {
-    if (W32(INSTRUMENT) != 0 || W8(CHANGING) != 0) return;
+// 0.33h4: the eight slot keys' numbers (s1 .. s8), the slot each selects in the same order.
+static int is_slot_key(u32 key) {
+    return key == 45u || key == 46u || key == 47u || (key >= 16u && key <= 20u);
+}
+
+// What the key thread did, for the display thread's line: the slot + 1 (0 none), and whether it was switched on.
+static volatile u32 slot_switched, slot_switched_on;
+
+// 0.33h4: the key thread, at a slot key's up: the slot's sequencer chosen when the slot is new and remembers one.
+extern "C" void op1f_seq_key_up(unsigned key) {
+    if (!is_slot_key(key) || W32(INSTRUMENT) != 0 || W8(CHANGING) != 0) return;
     u32 slot = W32(GUI_SLOT);
-    if (slot >= (u32)SYNTH_SLOTS) return;
-    char* kept = slot_names[slot];
-    if (slot == slot_seen) {                            // a pick while the owner is on the slot: the slot's from now on
-        const char* now = name_of(type_of_host(0));
-        if (picked && now && !same_text(now, kept)) {
-            u32 i = 0;
-            for (; i + 1 < (u32)NAME_ROOM && now[i]; ++i) kept[i] = now[i];
-            kept[i] = 0;
-            slots_due = 1;
-        }
-        return;
-    }
+    if (slot >= (u32)SYNTH_SLOTS || slot == slot_seen) return;
+    char kept[NAME_ROOM];
+    u32 mask;
+    MASK_OFF(mask);                                     // the display thread may be writing this slot's name
+    for (u32 i = 0; i < (u32)NAME_ROOM; ++i) kept[i] = slot_names[slot][i];
     slot_seen = slot;
+    MASK_ON(mask);
+    kept[NAME_ROOM - 1] = 0;
     int type = kept[0] ? type_named(kept) : -1;
     if (type < 0 || (u32)type == type_of_host(0)) return;
     u32 on = W8(ON_SYNTH);
@@ -1333,10 +1345,42 @@ static void slots_frame(u32 picked) {
     STOCK_SEQ_CHOOSE(manager, (u32)type);
     if (on) STOCK_SEQ_ON(manager, 1);
     crumb_set(CRUMB_EVENT, (u32)CRUMB_SEQ_SLOT_DONE << 16 | (slot + 1u));
-    if (slot_lines < (u32)SLOT_LINES_SAID) {
-        ++slot_lines;
-        STOCK_LOG(3, LOG_FILE, 21, "seq: the synth's slot %u has its sequencer '%s' again, switched %s", slot + 1u, kept, on ? "on" : "off");
+    slot_switched_on = on;
+    asm volatile("" : : : "memory");
+    slot_switched = slot + 1u;
+}
+
+// A frame's look at the synth's slot (the display thread); `picked`: a switch was asked for since the last frame. A
+// pick while the owner is on the slot the key thread last saw is that slot's from now on.
+static void slots_frame(u32 picked) {
+    u32 said = slot_switched;
+    if (said != 0) {
+        slot_switched = 0;
+        if (slot_lines < (u32)SLOT_LINES_SAID) {
+            ++slot_lines;
+            STOCK_LOG(3, LOG_FILE, 21, "seq: the synth's slot %u has its sequencer '%s' again, switched %s", said, slot_names[said - 1u], slot_switched_on ? "on" : "off");
+        }
     }
+    if (W32(INSTRUMENT) != 0 || W8(CHANGING) != 0) return;
+    u32 slot = W32(GUI_SLOT);
+    if (slot >= (u32)SYNTH_SLOTS) return;
+    if (slot_seen == (u32)SYNTH_SLOTS) {                // the first frame on the synth: the slot of the start, nothing switched
+        u32 mask;
+        MASK_OFF(mask);
+        if (slot_seen == (u32)SYNTH_SLOTS) slot_seen = slot;
+        MASK_ON(mask);
+    }
+    if (slot != slot_seen) return;
+    char* kept = slot_names[slot];
+    const char* now = name_of(type_of_host(0));
+    if (!picked || !now || same_text(now, kept)) return;
+    u32 mask;
+    MASK_OFF(mask);
+    u32 i = 0;
+    for (; i + 1 < (u32)NAME_ROOM && now[i]; ++i) kept[i] = now[i];
+    kept[i] = 0;
+    MASK_ON(mask);
+    slots_due = 1;
 }
 
 static void say_start() {

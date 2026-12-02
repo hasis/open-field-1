@@ -3230,6 +3230,7 @@ extern "C" int op1f_input_down(const u32* record, int shifted) {
 // From our call at the key-up function: the key's number. An up goes where its down went.
 extern "C" int op1f_input_up(int key) OP1F_NAMED("op1f_input_up");
 extern "C" int op1f_input_up(int key) {
+    op1f_seq_key_up((u32)key);                                                      // 0.33h4: a slot key's up: the slot's own sequencer, on the key thread
     input.last_up = (u32)key;
     input.last_up_ms = state.ms;
     count(&input.up);                                                               // M3: masked for the instant
