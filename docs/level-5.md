@@ -261,6 +261,16 @@ The firmware saves the selected sequencer by name. The base also mirrors that se
 
 **One edge case where your sequencer is restored unexpectedly:** if the user selects `endless` while both your pack **and the base** are uninstalled, the base cannot observe that change. When both are reinstalled, the base sees `endless` alongside your sequencer's name in `user/pf/.seq` and switches back to yours.
 
+## A sequencer per synth slot
+
+Each of the eight synth slots (the synth sounds the owner switches between) remembers the sequencer last picked for the synth while that slot was current, by name: one of the unit's own or a pack's. The base keeps the names in `user/pf/.seqslots` (eight lines, a slot each, `.` for none).
+
+- **Coming back to a slot** that remembers a sequencer switches the synth to it through the unit's own pick: the sequencer before gets `run(host, OP1F_RUN_STOP)` and the base ends its notes, and the slot's sequencer gets `OP1F_RUN_ON` if the sequencer was on (it stays off if it was off).
+- **A slot that remembers none** leaves the synth's sequencer as it is. It becomes that slot's only when the owner picks one there.
+- **A name whose pack is absent** leaves the sequencer and the memory as they are, so the slot has its sequencer again once the pack is back.
+
+A sequencer hosted by another (seqhost) is told to stop by its host, as at any pick. Your sequencer's own settings are not touched. The drum keeps one sequencer for all its slots.
+
 ## Your sequencer's settings
 
 Store sequencer settings and patterns in your pack's own folder ([level 3](base.md#level-3-folders-files-and-text)), reading them in your frame function into shared words. Never write to the base's internal files or stock firmware settings. `echo` stores its two parameters in `echo.bin` inside a hidden folder (not visible in disk mode). It reads the file on its first frame and writes it once values have changed and remained steady for one second, or when its page closes—and never while disk mode is open.
@@ -299,6 +309,7 @@ If you track active notes, treat the set as an upper bound and clear it whenever
 | --- | --- |
 | `seq: '<name>' of '<pack>' is in the list of sequencers as number <n>` | Assigned sequencer index, logged once at boot |
 | `seq: '<pack>' asks for a sequencer '<name>', which ...: left aside` | Reason a sequencer ask was rejected |
+| `seq: the synth's slot <n> has its sequencer '<name>' again, switched on` | The base switched the synth to the sequencer slot `<n>` remembers (or `switched off` when the sequencer was off) |
 | `seq: the synth's sequencer is '<name>'` | Active sequencer changed (or `the drum's` for drum) |
 | `seq: '<name>' put back for the synth` | Sequencer restored after a boot without the pack |
 | `seq: '<name>' this period:` | Periodic summary: ticks, keys (consumed), notes on/off, notes cleaned up on stop, and refused calls |

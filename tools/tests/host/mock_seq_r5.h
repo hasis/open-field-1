@@ -38,7 +38,12 @@ static int mock_restart_allowed() { return 1; }
 static void mock_restart() {}
 static u32 mock_player_word;
 static u32* mock_player() { return &mock_player_word; }
-static void* mock_current_player() { return 0; }
+static bool mock_players_live;                          // the slots test: the player in the word is the current one, stopped at a switch
+static void* mock_current_player() { return mock_players_live ? (void*)mock_player_word : 0; }
+// 0.33h2: the unit's own pick and switch, made in seq_sim_r5.h (after the unit, whose names they need).
+static void* mock_seq_manager() { return 0; }
+static void mock_seq_choose(void* manager, u32 type);
+static void mock_seq_on(void* manager, int on);
 static int mock_overlay_match(void*, u32) { return 0; }
 static int mock_json_read(const char*, void*) { return 0; }
 static int mock_json_write(void*, void*) { return 0; }
@@ -52,9 +57,13 @@ static void* mock_json_assign(void*, const void*) { return 0; }
 static void mock_json_destroy(void*) {}
 static void mock_json_text(void*, const char*) {}
 static void mock_json_number(void*, int) {}
-static int mock_file_size(const char*) { return -1; }
-static int mock_file_open(const char*, const char*) { return -1; }
-static int mock_file_read(void*, int, int, int) { return 0; }
+// The base's files: a path's text, read whole and written whole (op1f_folders_write_base below); a path not there is -1.
+static std::map<std::string, std::string> mock_files;
+static std::string mock_open_path;
+static bool mock_disk_open;
+static int mock_file_size(const char* path) { return mock_files.count(path) ? (int)mock_files[path].size() : -1; }
+static int mock_file_open(const char* path, const char*) { if (!mock_files.count(path)) return -1; mock_open_path = path; return 3; }
+static int mock_file_read(void* to, int, int count, int) { memcpy(to, mock_files[mock_open_path].data(), (size_t)count); return count; }
 static int mock_file_close(int) { return 0; }
 
 #define STOCK_LOG mock_log
@@ -85,6 +94,9 @@ static int mock_file_close(int) { return 0; }
 #define STOCK_FILE_READ mock_file_read
 #define STOCK_FILE_CLOSE mock_file_close
 #define STOCK_READ_MODE "rb"
+#define STOCK_SEQ_MANAGER mock_seq_manager
+#define STOCK_SEQ_CHOOSE mock_seq_choose
+#define STOCK_SEQ_ON mock_seq_on
 
 // ---- the cards unit's names
 Op1fCards2 op1f_cards_2;
@@ -94,7 +106,11 @@ extern "C" unsigned op1f_ms() { return mock_now_ms; }
 void op1f_cards_lists() {}
 int op1f_cards_verdict(unsigned slot) { return slot < op1f_cards_2.count && op1f_cards_2.slots[slot].card ? 0 : 1; }
 int op1f_cards_in_use(unsigned slot) { return op1f_cards_verdict(slot) == 0; }
-int op1f_folders_write_base(const char*, const void*, unsigned bytes) { return (int)bytes; }
+int op1f_folders_write_base(const char* path, const void* data, unsigned bytes) {
+    if (mock_disk_open) return OP1F_NOT_NOW;
+    mock_files[path] = std::string((const char*)data, bytes);
+    return (int)bytes;
+}
 
 struct MockRecord { unsigned kind, slot; };
 static std::vector<MockRecord> mock_records;            // the calls into packs running now, the nearest last

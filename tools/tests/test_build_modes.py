@@ -379,7 +379,7 @@ class TheReleaseStep(unittest.TestCase):
             self.assertTrue(changed, path)
             for line_before, line_after in changed:
                 self.assertTrue(str(version) in line_after or release in line_after, (path, line_after))
-                self.assertEqual(re.sub(r"[0-9.]+", "#", line_before), re.sub(r"[0-9.]+", "#", line_after), path)
+                self.assertEqual(re.sub(r"[0-9.]+(?:h[0-9]*)?", "#", line_before), re.sub(r"[0-9.]+", "#", line_after), path)   # h: hasis's own releases (0.28h, 0.33h2)
 
     def test_a_release_out_of_form_is_refused(self):
         with self.assertRaises(ValueError):
