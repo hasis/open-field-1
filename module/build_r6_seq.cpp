@@ -1295,7 +1295,8 @@ static const char* pack_name(u32 slot) {
 // key thread makes it, at the up of the slot key whose down changed the slot (op1f_seq_key_up; the firmware writes the
 // slot inside that key's down, on the same thread, so at its up the slot is the new one). The display thread keeps the
 // rest: a pick on the slot remembered, the file written, the line said. A slot changed by anything but its key (a
-// sound loaded by MIDI) switches nothing, as before 0.33h2.
+// sound loaded by MIDI) switches nothing, as before 0.33h2. 0.33h7: the key thread looks at every key's up but the note
+// keys' (op1f_seq_key_up), which restores the slot of the start and catches a slot changed without its key.
 enum { SYNTH_SLOTS = 8, SLOTS_BYTES = SYNTH_SLOTS * NAME_ROOM, SLOT_LINES_SAID = 64 };
 static const char SLOTS_PATH[] = "user/pf/.seqslots";
 static char slot_names[SYNTH_SLOTS][NAME_ROOM];
@@ -1359,19 +1360,40 @@ static void slots_write() {
     if (answer != (int)n) STOCK_LOG(1, LOG_FILE, 20, "seq: the sequencers of the synth's slots could not be kept: %s", "the disk did not take the file");
 }
 
-// 0.33h4: the eight slot keys' numbers (s1 .. s8), the slot each selects in the same order.
-static int is_slot_key(u32 key) {
-    return key == 45u || key == 46u || key == 47u || (key >= 16u && key <= 20u);
+// 0.33h7: the keys of the keyboard (the 24 note keys), whose events may come on another thread than the key thread (a
+// note key's down and up were seen on main_task in the emulator); every other key comes down and up on the key thread.
+static int is_note_key(u32 key) {
+    static const u8 NOTE_KEYS[24] = {39, 13, 40, 14, 41, 15, 42, 28, 32, 29, 22, 30, 31, 23, 48, 24, 49, 25, 50, 51, 26, 52, 27, 53};
+    for (u32 i = 0; i < 24u; ++i) if (NOTE_KEYS[i] == key) return 1;
+    return 0;
 }
 
-// What the key thread did, for the display thread's line: the slot + 1 (0 none), and whether it was switched on.
-static volatile u32 slot_switched, slot_switched_on;
+// What the key thread did, for the display thread's line: the slot + 1 (0 none), and whether it was switched on;
+// 0.33h7: and the start's own switch on of a pack's sequencer (the slot + 1, 0 none).
+static volatile u32 slot_switched, slot_switched_on, start_on;
 
-// 0.33h4: the key thread, at a slot key's up: the slot's sequencer chosen when the slot is new and remembers one.
+// 0.33h4: the key thread, at a key's up: the slot's sequencer chosen when the slot is new and remembers one.
+// 0.33h7: at the up of any key the key thread hands in (not only a slot key's): so the first key after the start (the
+// synth key, say) restores the slot of the start's own sequencer, as 0.33h2 did at its first frame, and a slot changed
+// without its key (MIDI) is caught at the next key. And at that first look after the start a pack's sequencer the synth
+// has is switched on: the firmware starts with every sequencer off (the byte at ON_SYNTH written 0 at the start) and
+// switches it on only at the first entry of the sequencer's screen, so until then a pack's sequencer (CHERD's Lead,
+// MAQAM) took no key and latched nothing.
+static u32 started_on_done;
 extern "C" void op1f_seq_key_up(unsigned key) {
-    if (!is_slot_key(key) || W32(INSTRUMENT) != 0 || W8(CHANGING) != 0) return;
+    if (is_note_key(key) || W32(INSTRUMENT) != 0 || W8(CHANGING) != 0) return;
     u32 slot = W32(GUI_SLOT);
-    if (slot >= (u32)SYNTH_SLOTS || slot == slot_seen) return;
+    if (slot >= (u32)SYNTH_SLOTS) return;
+    void* manager = 0;
+    if (!started_on_done) {
+        started_on_done = 1;
+        if (registered_of(type_of_host(0)) >= 0 && W8(ON_SYNTH) == 0) {
+            manager = STOCK_SEQ_MANAGER();
+            STOCK_SEQ_ON(manager, 1);
+            start_on = slot + 1u;
+        }
+    }
+    if (slot == slot_seen) return;
     char kept[NAME_ROOM];
     u32 mask;
     MASK_OFF(mask);                                     // the display thread may be writing this slot's name
@@ -1382,7 +1404,7 @@ extern "C" void op1f_seq_key_up(unsigned key) {
     int type = kept[0] ? type_named(kept) : -1;
     if (type < 0 || (u32)type == type_of_host(0)) return;
     u32 on = W8(ON_SYNTH);
-    void* manager = STOCK_SEQ_MANAGER();
+    if (!manager) manager = STOCK_SEQ_MANAGER();
     crumb_set(CRUMB_EVENT, (u32)CRUMB_SEQ_SLOT << 16 | (slot + 1u));   // 0.33h3
     STOCK_SEQ_CHOOSE(manager, (u32)type);
     if (on) STOCK_SEQ_ON(manager, 1);
@@ -1395,6 +1417,11 @@ extern "C" void op1f_seq_key_up(unsigned key) {
 // A frame's look at the synth's slot (the display thread); `picked`: a switch was asked for since the last frame. A
 // pick while the owner is on the slot the key thread last saw is that slot's from now on.
 static void slots_frame(u32 picked) {
+    u32 started = start_on;
+    if (started != 0) {
+        start_on = 0;
+        STOCK_LOG(3, LOG_FILE, 22, "seq: the synth's sequencer '%s' switched on at the first key after the start (slot %u)", name_of(type_of_host(0)) ? name_of(type_of_host(0)) : "?", started);
+    }
     u32 said = slot_switched;
     if (said != 0) {
         slot_switched = 0;
@@ -1406,13 +1433,7 @@ static void slots_frame(u32 picked) {
     if (W32(INSTRUMENT) != 0 || W8(CHANGING) != 0) return;
     u32 slot = W32(GUI_SLOT);
     if (slot >= (u32)SYNTH_SLOTS) return;
-    if (slot_seen == (u32)SYNTH_SLOTS) {                // the first frame on the synth: the slot of the start, nothing switched
-        u32 mask;
-        MASK_OFF(mask);
-        if (slot_seen == (u32)SYNTH_SLOTS) slot_seen = slot;
-        MASK_ON(mask);
-    }
-    if (slot != slot_seen) return;
+    if (slot != slot_seen) return;                      // 0.33h7: none yet, or the key thread has not looked since the slot changed
     char* kept = slot_names[slot];
     const char* now = name_of(type_of_host(0));
     if (!picked || !now || same_text(now, kept)) return;

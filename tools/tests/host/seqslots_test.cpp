@@ -55,6 +55,8 @@ int main() {
     sim_seq_slot(0);
     sim_seq_frames(3);                                  // the start: slot 1 has no memory, endless (type 0) stays
     assert(synth() == "endless" && took() == "");
+    op1f_seq_key_up(2); sim_seq_frames(1);              // 0.33h7: the first key after the start: the slot looked at, a stock sequencer left off
+    assert(synth() == "endless" && took() == "" && slot_seen == 0);
 
     // Slot 1: cherd picked and on. The memory is written once the pick stands still, not before.
     sim_seq_pick(ta);
@@ -114,11 +116,12 @@ int main() {
     go(0); go(1);
     assert(synth() == "maqam");                         // slot 2's at its key
 
-    // 0.33h4: a slot changed with no slot key's up (a sound loaded by MIDI) switches nothing; another key's up neither.
+    // 0.33h7: a slot changed with no slot key's up (a sound loaded by MIDI): nothing by a frame nor a note key's up, the
+    // next key's up the key thread hands in (the synth key) switches.
     took(); sim_seq_slot(0); sim_seq_frames(3); op1f_seq_key_up(31);
     assert(synth() == "maqam" && took() == "");
-    go(1); go(0);
-    assert(synth() == "cherd");
+    op1f_seq_key_up(2); sim_seq_frames(2);
+    assert(synth() == "cherd" && took() == "b- b- ");    // switched off since above: stays off
 
     // The disk mode open: the file waits. A pick on slot 3 takes the place of the name nobody has.
     go(2);
@@ -138,6 +141,14 @@ int main() {
     mock_files[FILE_PATH] = "cherd\n";
     slots_read();
     assert(slot_names[0][0] == 0 && slot_names[1][0] == 0);
+    // 0.33h7: the start with a pack's sequencer off (the firmware starts them off): switched on at the first key.
+    sim_seq_pick(ta);
+    mock_seq_on(0, 0); took();
+    started_on_done = 0;
+    op1f_seq_key_up(2); sim_seq_frames(1);
+    assert(synth() == "cherd" && took() == "a+ " && W8(ON_SYNTH) == 1);
+    op1f_seq_key_up(2);                                 // once a start
+    assert(took() == "");
     printf("seqslots host test: ok\n");
     return 0;
 }
