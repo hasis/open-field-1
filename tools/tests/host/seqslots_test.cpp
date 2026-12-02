@@ -32,6 +32,15 @@ static std::string synth() { return name_of(type_of_host(0)); }
 static const char* const STOCK[7] = { "endless", "pattern", "tombola", "finger", "sketch", "arpeggio", "hold" };
 static const char FILE_PATH[] = "user/pf/.seqslots";
 
+// 0.33h4: the owner's way to a slot: the firmware writes the slot inside the key's down, the base switches at its up
+// (the key thread), the frames after say the line.
+static void go(u32 slot) {
+    static const u32 KEYS[8] = {45, 46, 47, 16, 17, 18, 19, 20};
+    sim_seq_slot(slot);
+    op1f_seq_key_up(KEYS[slot]);
+    sim_seq_frames(2);
+}
+
 int main() {
     mock_players_live = true;
     sim_seq_stock(STOCK, 7);
@@ -56,7 +65,7 @@ int main() {
     assert(mock_files[FILE_PATH] == "cherd\n.\nghost\npattern\n.\n.\n.\n.\n");
 
     // Slot 2 has no memory: cherd stays, and is not slot 2's until it is picked there. maqam picked there is.
-    sim_seq_slot(1); sim_seq_frames(2);
+    go(1);
     assert(synth() == "cherd" && took() == "" && slot_names[1][0] == 0);
     sim_seq_pick(tb);
     assert(took() == "a- a- b+ ");                      // off, then the switch's own stop, as the unit's pick does
@@ -65,16 +74,16 @@ int main() {
 
     // Back and forth: the sequencer follows, the one before stopped first, the new one on.
     for (int i = 0; i < 3; ++i) {
-        sim_seq_slot(0); sim_seq_frames(2);
+        go(0);
         assert(synth() == "cherd" && took() == "b- b- a+ ");
-        sim_seq_slot(1); sim_seq_frames(2);
+        go(1);
         assert(synth() == "maqam" && took() == "a- a- b+ ");
     }
 
     // A key held on cherd when the owner goes to slot 2: its note is ended by the base at the stop.
-    sim_seq_slot(0); sim_seq_frames(2); took(); sim_seq_played();
+    go(0); took(); sim_seq_played();
     assert(sim_seq_key(7, 100, 1) == 1 && std::string(sim_seq_played()) == "+60/100");
-    sim_seq_slot(1); sim_seq_frames(2);
+    go(1);
     assert(synth() == "maqam" && std::string(sim_seq_played()) == "-60");
     sim_seq_key(7, 0, 0);
     assert(std::string(sim_seq_played()) == "");
@@ -83,15 +92,15 @@ int main() {
     took();
     mock_seq_on(0, 0);
     assert(took() == "b- ");
-    sim_seq_slot(0); sim_seq_frames(2);
+    go(0);
     assert(synth() == "cherd" && took() == "b- b- " && W8(ON_SYNTH) == 0);
 
     // A name nobody has (slot 3): the sequencer and the memory left alone. One of the firmware's (slot 4): switched to.
-    sim_seq_slot(2); sim_seq_frames(2);
+    go(2);
     assert(synth() == "cherd" && std::string(slot_names[2]) == "ghost");
-    sim_seq_slot(3); sim_seq_frames(2);
+    go(3);
     assert(synth() == "pattern");
-    sim_seq_slot(0); sim_seq_frames(2);
+    go(0);
     assert(synth() == "cherd");
 
     // The drum's pick is no slot's, and the synth's slot is not looked at while the unit is on the drum.
@@ -101,10 +110,18 @@ int main() {
     sim_seq_frames(3);
     assert(std::string(slot_names[0]) == "cherd" && synth() == "cherd");
     sim_seq_instrument(0); sim_seq_frames(2);
-    assert(synth() == "maqam");                         // back on the synth: slot 2's
+    assert(synth() == "cherd");                         // 0.33h4: back on the synth, nothing switched by a frame
+    go(0); go(1);
+    assert(synth() == "maqam");                         // slot 2's at its key
+
+    // 0.33h4: a slot changed with no slot key's up (a sound loaded by MIDI) switches nothing; another key's up neither.
+    took(); sim_seq_slot(0); sim_seq_frames(3); op1f_seq_key_up(31);
+    assert(synth() == "maqam" && took() == "");
+    go(1); go(0);
+    assert(synth() == "cherd");
 
     // The disk mode open: the file waits. A pick on slot 3 takes the place of the name nobody has.
-    sim_seq_slot(2); sim_seq_frames(2);
+    go(2);
     mock_disk_open = true;
     sim_seq_pick(1);                                    // pattern
     sim_seq_frames(80);
