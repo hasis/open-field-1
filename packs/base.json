@@ -212,7 +212,9 @@
     "op1f_tapes_1",
     "op1f_rack_places",
     "op1f_guest_bends",
-    "op1f_guest_show"
+    "op1f_guest_show",
+    "op1f_seq_slot",
+    "op1f_seq_slot_changes"
   ],
   "pictures": [
     {

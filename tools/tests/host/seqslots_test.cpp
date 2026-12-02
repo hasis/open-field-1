@@ -1,3 +1,5 @@
+#include <cstring>
+#include <string>
 // Host test of a sequencer per synth slot (module/build_r6_seq.cpp, release 0.33h2): a pick while the owner is on a
 // synth slot is that slot's; coming back to the slot switches the synth to it, the sequencer before told STOP with its
 // notes ended, the new one told ON when the sequencer was on; a slot with no memory, or with a name nobody has, leaves
@@ -17,7 +19,7 @@ static int a_key(const Op1fKey* e) {
     if (e->what == (u32)OP1F_DOWN) op1f_note_on(&A, e->note, 100, 0);   // holds the note: never ends it itself
     return 1;
 }
-static void a_run(unsigned, unsigned how) { runs += how == (u32)OP1F_RUN_ON ? "a+ " : "a- "; }
+static void a_run(unsigned, unsigned how) { runs += how == 2u /* OP1F_RUN_SLOT */ ? "a@" + std::to_string(op1f_seq_slot()) + " " : how == (u32)OP1F_RUN_ON ? "a+ " : "a- "; }
 static void b_tick(const Op1fTick*) {}
 static void b_run(unsigned, unsigned how) { runs += how == (u32)OP1F_RUN_ON ? "b+ " : "b- "; }
 static void card(Op1fCard* c, const char* name, Op1fAsk* asks, Op1fSequencer* q, void (*tick)(const Op1fTick*), int (*key)(const Op1fKey*),
@@ -149,6 +151,24 @@ int main() {
     assert(synth() == "cherd" && took() == "a+ " && W8(ON_SYNTH) == 1);
     op1f_seq_key_up(2);                                 // once a start
     assert(took() == "");
+    // 0.33h8: the slot for a pack's settings per slot. Before the call no OP1F_RUN_SLOT; after it, a slot change tells
+    // the synth's sequencer, also when both slots remember it (no switch) and when the new slot remembers none.
+    strcpy(slot_names[4], "cherd"); strcpy(slot_names[5], "cherd"); slot_names[6][0] = 0; strcpy(slot_names[1], "maqam");
+    go(4); took();
+    go(5);
+    assert(took() == "" && op1f_seq_slot() == 6);
+    assert(op1f_seq_slot_changes(&A) == 1 && op1f_seq_slot_changes(0) == OP1F_BAD_NAME);
+    go(4);
+    assert(synth() == "cherd" && took() == "a@5 " && op1f_seq_slot() == 5);
+    go(6);
+    assert(synth() == "cherd" && took() == "a@7 ");
+    go(1);                                              // maqam's slot: maqam did not ask, nothing told
+    assert(synth() == "maqam" && took() == "a- a- b+ ");
+    go(4);
+    assert(synth() == "cherd" && took() == "b- b- a+ a@5 ");
+    sim_seq_instrument(1); op1f_seq_key_up(46);         // on the drum: nothing
+    assert(took() == "" && op1f_seq_slot() == 5);
+    sim_seq_instrument(0);
     printf("seqslots host test: ok\n");
     return 0;
 }
