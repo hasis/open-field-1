@@ -687,7 +687,7 @@ enum { OP1F_STAGE_LISTENS = 1 };
 //   OP1F_STAGE_STACK_MOST   the most bytes of stack one call of `process` may use, with what it calls (see "The threads")
 // An ask beyond the first two limits, or beyond the last, is left aside at the start with a line, and its card is used.
 // A stage switched off stays off until the next start, with a line on the log by its pack's name.
-enum { OP1F_STAGE_CYCLES_MOST = 116000, OP1F_STAGE_CYCLES_ALL = 174000, OP1F_STAGE_CYCLES_OFF = 290000, OP1F_STAGE_OVER_CALLS = 8,
+enum { OP1F_STAGE_CYCLES_MOST = 116000, OP1F_STAGE_CYCLES_ALL = 232000 /* release 0.33h2 (hasis): 174000 before */, OP1F_STAGE_CYCLES_OFF = 290000, OP1F_STAGE_OVER_CALLS = 8,
        OP1F_STAGES_MOST = 16, OP1F_STAGE_CYCLES_SPARE = 20000, OP1F_STAGE_STACK_MOST = 1024 };
 
 // What `process` is handed, once a block, at its point (for a stage at the instrument, once for each instrument).
@@ -1108,7 +1108,7 @@ static_assert(sizeof(Op1fPlaces) == 36 && OP1F_PLACE_IN(Op1fPlaces, count) == 28
 static_assert(sizeof(Op1fKeptKey) == 36 && OP1F_PLACE_IN(Op1fKeptKey, files) == 32, "a kept member is 36 bytes");
 static_assert(sizeof(Op1fKeeps) == 324 && OP1F_PLACE_IN(Op1fKeeps, changed) == 28 && OP1F_PLACE_IN(Op1fKeeps, count) == 32 && OP1F_PLACE_IN(Op1fKeeps, keys) == 36,
               "the table of the values kept is 324 bytes at level 7");
-static_assert(OP1F_STAGE_CYCLES_MOST * 3 <= OP1F_STAGE_CYCLES_ALL * 2 && OP1F_STAGE_CYCLES_ALL < OP1F_STAGE_CYCLES_OFF, "a fifth of a block, three tenths, a half");
+static_assert(OP1F_STAGE_CYCLES_MOST * 3 <= OP1F_STAGE_CYCLES_ALL * 2 && OP1F_STAGE_CYCLES_ALL < OP1F_STAGE_CYCLES_OFF, "a fifth of a block, two fifths (three tenths before release 0.33h2), a half");
 static_assert(sizeof(Op1fCard) == OP1F_CARD_LEVEL_8_BYTES, "a card of level 8 is a card of level 4's size, 64 bytes");
 static_assert(sizeof(Op1fParam) == 28 && OP1F_PLACE_IN(Op1fParam, low) == 16 && OP1F_PLACE_IN(Op1fParam, start) == 24, "a value of an effect is 28 bytes");
 static_assert(sizeof(Op1fEffectBlock) == 44 && OP1F_PLACE_IN(Op1fEffectBlock, left) == 12 && OP1F_PLACE_IN(Op1fEffectBlock, values) == 20 &&
