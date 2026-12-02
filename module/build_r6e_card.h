@@ -728,7 +728,7 @@ enum { OP1F_STAGE_LISTENS = 1 };
 //   OP1F_STAGE_STACK_MOST   the most bytes of stack one call of `process` may use, with what it calls (see "The threads")
 // An ask beyond the first two limits, or beyond the last, is left aside at the start with a line, and its card is used.
 // A stage switched off stays off until the next start, with a line on the log by its pack's name.
-enum { OP1F_STAGE_CYCLES_MOST = 116000, OP1F_STAGE_CYCLES_ALL = 174000, OP1F_STAGE_CYCLES_OFF = 290000, OP1F_STAGE_OVER_CALLS = 8,
+enum { OP1F_STAGE_CYCLES_MOST = 116000, OP1F_STAGE_CYCLES_ALL = 232000, OP1F_STAGE_CYCLES_OFF = 290000, OP1F_STAGE_OVER_CALLS = 8,
        OP1F_STAGES_MOST = 16, OP1F_STAGE_CYCLES_SPARE = 20000, OP1F_STAGE_STACK_MOST = 1024 };
 
 // What `process` is handed, once a block, at its point (for a stage at the instrument, once for each instrument).
