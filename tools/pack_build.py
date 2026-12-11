@@ -114,7 +114,10 @@ folder leaves out: the name is the pack's own where the pack lists one folder an
 name; a folder is shown. A name and a place are one to fifteen characters of A-Z, a-z, 0-9, space, '_', '-' and '.',
 not beginning with a space, a dot or a dash and not ending with a space or a dot; a shown folder may not take a name
 of the firmware's (synth, drum, tapes, mixdown), the loader's (packs) or the base's (fx, lfo); and two folders of a
-pack may not share a name or a place, capitals counted as small letters. `card` writes the card of 56 bytes, the
+pack may not share a name or a place, capitals counted as small letters. Since base 21 a folder may say "per_tape":
+true: the base then keeps its files named tape<N>.<anything> (N = the tape's number, 1 to 8) with TE's tape clone and
+tape delete; the tool writes it as bit 1 of the folder's word `shown` (bit 0 is shown), so the card's size stays and
+an older base reads the word as shown when any bit is set. `card` writes the card of 56 bytes, the
 list's address and count behind level 2's four addresses, and the list as constant data under the card's name and
 _folders, 36 bytes a folder; the word in front of the card names op1f_level_3. `build3` holds the list and its address
 as it holds the card's other fields; `check` prints the folders. Cards of levels 1 and 2 and every pack built before
@@ -187,11 +190,13 @@ CARD_2_BYTES = CARD_2.size                      # 48: a card of level 2
 CARD_LEVELS = CARD_LEVELS + (2,)
 # since M3 (module/build_m3_card.h): a card of level 3 has the address of its list of folders and their count behind
 # level 2's four addresses; a folder of the list is its name, its place and whether it is shown
+# (bit 0 of the word; bit 1 since base 21: its files follow the tapes, FOLDER_PER_TAPE)
 CARD_3 = struct.Struct("<4I16s4I2I")
 CARD_3_BYTES = CARD_3.size                      # 56: a card of level 3
 CARD_LEVELS = CARD_LEVELS + (3,)
 FOLDER = struct.Struct("<16s16sI")              # 36 bytes a folder
 FOLDERS_MOST = 8
+FOLDER_SHOWN, FOLDER_PER_TAPE = 1, 2            # the bits of a folder's word `shown`
 FOLDER_FORM = re.compile(r"[A-Za-z0-9_](?:[A-Za-z0-9 _.-]{0,13}[A-Za-z0-9_-])?")    # one to fifteen characters, as the base takes them
 FOLDER_NAMES_TAKEN = {"synth": "the firmware's", "drum": "the firmware's", "tapes": "the firmware's", "mixdown": "the firmware's",
                       "packs": "the loader's", "fx": "the base's", "lfo": "the base's"}
@@ -893,8 +898,9 @@ def folders_of_card(pack_name, folders):
         raise ValueError("A card's folders are a list of none to %d folders" % FOLDERS_MOST)
     out = []
     for number, folder in enumerate(folders, 1):
-        if not isinstance(folder, dict) or set(folder) - {"name", "place", "shown"} or not isinstance(folder.get("shown", True), bool):
-            raise ValueError('A folder of a card is {"name": a name, "place": a place, "shown": true or false}')
+        if not isinstance(folder, dict) or set(folder) - {"name", "place", "shown", "per_tape"} or not isinstance(folder.get("shown", True), bool) \
+                or not isinstance(folder.get("per_tape", False), bool):
+            raise ValueError('A folder of a card is {"name": a name, "place": a place, "shown": true or false, "per_tape": true or false}')
         name = folder.get("name", pack_name if len(folders) == 1 else None)
         if name is None:
             raise ValueError("Folder %d has no name: only the one folder of a pack takes the pack's name" % number)
@@ -911,7 +917,7 @@ def folders_of_card(pack_name, folders):
                 raise ValueError("Folder %d's place %r is the place of an earlier folder of the pack" % (number, place))
             if shown and other[2] and name.lower() == other[0].lower():
                 raise ValueError("Folder %d's name %r is the name of an earlier shown folder of the pack" % (number, name))
-        out.append((name, place, shown))
+        out.append((name, place, shown, folder.get("per_tape", False)))
     return out
 
 
@@ -924,7 +930,12 @@ def card_folders(recipe):
 
 def folder_table(folders):
     """Since M3: a card's list of folders as the base reads it, 36 bytes a folder."""
-    return b"".join(FOLDER.pack(name.encode("ascii"), place.encode("ascii"), 1 if shown else 0) for name, place, shown in folders)
+    return b"".join(FOLDER.pack(name.encode("ascii"), place.encode("ascii"), folder_word(shown, per_tape)) for name, place, shown, per_tape in folders)
+
+
+def folder_word(shown, per_tape):
+    """A folder's word `shown`: bit 0 shown, bit 1 its files follow the tapes (since base 21)."""
+    return (FOLDER_SHOWN if shown else 0) | (FOLDER_PER_TAPE if per_tape else 0)
 
 
 def release_of(recipe):
@@ -970,7 +981,7 @@ def render_card(recipe, recipe_name):
         end = "    .long " + (card_input(recipe) or "0") + "\n" + size_line
         text = text.replace(" */\n.section", " * Level 3 (module/build_m3_card.h): behind it, the pack's list of folders and how many it holds; the list follows the card.\n */\n.section", 1)
         text = text.replace("0x%08x, %d, " % (CARD_MARK, card_size(level)), "0x%08x, %d, " % (CARD_MARK, CARD_3_BYTES), 1)     # the card's bytes: 56
-        rows = "".join("%s\n%s\n    .long %d\n" % (padded_text(f_name, 16), padded_text(f_place, 16), 1 if shown else 0) for f_name, f_place, shown in folders)
+        rows = "".join("%s\n%s\n    .long %d\n" % (padded_text(f_name, 16), padded_text(f_place, 16), folder_word(shown, per_tape)) for f_name, f_place, shown, per_tape in folders)
         table_label = label + "_folders"
         table = (".global " + table_label + "\n.type " + table_label + ", STT_OBJECT\n" + table_label + ":\n" + rows + ".size " + table_label + ", .-" + table_label + "\n") if folders else ""
         text = text.replace(end, "    .long " + (card_input(recipe) or "0") + "\n    .long " + (table_label if folders else "0") + "\n    .long " + str(len(folders)) + "\n"
@@ -1033,7 +1044,7 @@ def folders_in(data):
     out = []
     for number in range(card["folder_count"]):
         name, place, shown = FOLDER.unpack_from(body, at + FOLDER.size * number)
-        out.append((name.split(b"\0")[0].decode("latin-1"), place.split(b"\0")[0].decode("latin-1"), bool(shown)))
+        out.append((name.split(b"\0")[0].decode("latin-1"), place.split(b"\0")[0].decode("latin-1"), bool(shown & FOLDER_SHOWN)))
     return out
 
 
@@ -1424,7 +1435,7 @@ def cmd_card(args):
     if level >= 2:                                          # since M2
         print("  and level 2's input function: %s" % (card_input(recipe) or "none"))
     if level >= 3:                                          # since M3
-        print("  and level 3's folders: %s" % ("; ".join("'%s' at user/pf/%s/, %s" % (n, p, "shown" if s else "not shown") for n, p, s in card_folders(recipe)) or "none"))
+        print("  and level 3's folders: %s" % ("; ".join("'%s' at user/pf/%s/, %s" % (n, p, ("shown" if s else "not shown") + (", per tape" if t else "")) for n, p, s, t in card_folders(recipe)) or "none"))
     return 0
 
 
