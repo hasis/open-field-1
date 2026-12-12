@@ -1421,21 +1421,27 @@ static u8 slot_told[SEQ_MOST];                          // 0.33h8: the registrat
 static volatile u32 slot_tells;                         // 0.33h8: run(OP1F_RUN_SLOT) calls since the start
 static volatile u32 told_slot;                          // 0.33h8: the last told, for line 23: slot + 1 | (registration + 1) << 8
 static void slot_switch(void* manager, u32 slot, u32 type);
+static void slot_apply(void* manager, u32 slot);
 static void slot_tell();
 extern "C" void op1f_seq_key_up(unsigned key) {
     if (is_note_key(key) || W32(INSTRUMENT) != 0 || W8(CHANGING) != 0) return;
     u32 slot = W32(GUI_SLOT);
     if (slot >= (u32)SYNTH_SLOTS) return;
     void* manager = 0;
-    if (!started_on_done) {
-        started_on_done = 1;
-        if (registered_of(type_of_host(0)) >= 0 && W8(ON_SYNTH) == 0) {
-            manager = STOCK_SEQ_MANAGER();
-            STOCK_SEQ_ON(manager, 1);
-            start_on = slot + 1u;
-        }
+    const u32 first = !started_on_done;                 // 0.43h1: the first look after the start
+    started_on_done = 1;
+    if (slot != slot_seen) slot_apply(manager, slot);
+    // 0.43h1: switched on after the slot's own sequencer is in place, not before: at the start the synth has the stock
+    // sequencer it was left on, so a check before the switch found no pack's sequencer, and the slot's (CHERD, MAQAM),
+    // switched in with the firmware's sequencer still off, stayed off and took no key until its screen was opened.
+    if (first && registered_of(type_of_host(0)) >= 0 && W8(ON_SYNTH) == 0) {
+        STOCK_SEQ_ON(STOCK_SEQ_MANAGER(), 1);
+        start_on = slot + 1u;
     }
-    if (slot == slot_seen) return;
+}
+
+// The slot's remembered sequencer put in place, when the key thread sees a slot new to it.
+static void slot_apply(void* manager, u32 slot) {
     char kept[NAME_ROOM];
     u32 mask;
     MASK_OFF(mask);                                     // the display thread may be writing this slot's name
