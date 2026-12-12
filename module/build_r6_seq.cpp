@@ -1436,6 +1436,7 @@ extern "C" void op1f_seq_key_up(unsigned key) {
     // switched in with the firmware's sequencer still off, stayed off and took no key until its screen was opened.
     if (first && registered_of(type_of_host(0)) >= 0 && W8(ON_SYNTH) == 0) {
         STOCK_SEQ_ON(STOCK_SEQ_MANAGER(), 1);
+        slot_switched_on = 1;                                 // line 21 then says on, as it is
         start_on = slot + 1u;
     }
 }
