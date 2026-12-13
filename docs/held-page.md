@@ -130,6 +130,25 @@ extern "C" int __attribute__((weak)) op1f_page_redraw(const Op1fCard* card, int 
                                                       unsigned count) OP1F_NAMED("op1f_page_redraw");
 ```
 
+## Holding a stock screen (`op1f_screen_hold`)
+
+A pack that paints over the whole of one of the firmware's own screens (a different look for the tape screen, for example) pays for the firmware clearing and drawing that screen every frame, only to paint over it. `op1f_screen_hold` asks the base to leave that out, the same way `op1f_page_hold` does for a pack's own page:
+
+```cpp
+int op1f_screen_hold(const Op1fCard* card, unsigned redraw);
+```
+
+- Call it from your card's frame callback in every frame you want the next frame held, while no pack page is shown (`now->page == 0`), the canvas is handed, the unit is not in disk mode, and `now->screen` is a stock screen below the popups (1 to 58). Returns `1` when accepted, `0` otherwise.
+- Read `op1f_frame_held(now)` and `op1f_frame_picture(now)` exactly as for a held page. When `held` is `0`, the firmware drew its screen in this frame: paint your whole picture. When it is `1`, the canvas holds your picture from two frames ago: repaint only what changed since the frame with the same `picture`.
+- **The firmware's render does not run in a held frame.** Some screens update state while they draw: the tape screen's view follows the play-head and finishes easing after a scroll inside its render, so a held tape screen stops scrolling. Hold only while the screen stands still (for the tape screen: tape stopped, no key or knob input for a while), and skip the ask for a few frames now and then so the firmware catches up. Emptying the rasteriser's clip around the render is not a substitute: the tape screen writes some of its pixels outside the rasteriser.
+- **Paint every pixel of the screen.** Whatever you leave unpainted shows the firmware's picture from before the hold, which no longer updates. This is for packs that cover a screen, not for packs that add to it.
+- **Other packs' painting stays too.** Anything painted into a held canvas (by your pack or another one) remains until painted over. A pack that holds a screen should paint, or call, what is drawn over it.
+- The base draws the screen whole for the next three frames whenever the held picture could be wrong: the screen changes, any other firmware screen is drawn in the frame (a popup, menu or dialog), the power popup or the base's top page is up, the base changes a document, or you pass a non-zero `redraw`. The firmware's popups therefore draw as usual, and the screen under them is drawn whole again once they close.
+
+The marker symbol is `op1f_screen_hold_1`. To keep running on older bases, declare `op1f_screen_hold` weak and call it only when its address is non-zero; there, every frame is drawn whole as before.
+
+Log lines: `screen: '<pack>' holds stock screen <n>'s picture from frame to frame; <n> time(s) since the start` and `screen: '<pack>' stopped holding stock screen <n>: <n> frame(s) held, <n> drawn whole since it began` (first 16 holds per boot, shared with the page hold's count).
+
 ## The lines the base writes
 
 Log tag: `op1f_cards`.

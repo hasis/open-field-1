@@ -63,6 +63,11 @@ op1f_popups_place:
     R3 = [P0];
     CC = R3 == 0;                               /* a plain number */
     IF !CC JUMP .Lpage;
+    P0.H = op1f_hold_screen;                    /* a stock screen held (op1f_screen_hold): its render goes by */
+    P0.L = op1f_hold_screen;                    /* op1f_popups_loop too, which leaves it out in a held frame */
+    R2 = [P0];
+    CC = R2 == R0;                              /* R0, a screen's object, is never 0 */
+    IF CC JUMP .Lpage;
     JUMP (P1);                                  /* the render, with the loop's R0 and R1: it returns into the loop */
 .Lpage:
     [--SP] = RETS;
@@ -92,7 +97,11 @@ op1f_popups_place:
  * call (the fill helper is compiled code); R4 to R7, P3 to P5 and FP are the loop's, of which this entry only reads
  * R4. It decides with R1, P0, P1 and CC. No stack, no call.
  *
- *   op1f_hold_screen  The frame call's ask for the next loop: the object of the screen at 77 to hold, or 0. It is 0
+ * A stock screen held (op1f_screen_hold) is the same: its object in op1f_hold_screen, the fill left out when it is the
+ * frame's first screen, and op1f_popups_place hands its render to op1f_popups_loop, which leaves it out.
+ *
+ *   op1f_hold_screen  The frame call's ask for the next loop: the object of the screen to hold (77, or a stock screen
+ *                     a pack paints whole), or 0. It is 0
  *                     at the start, and nothing is held while it is: the entry then always goes on to the fill.
  *   op1f_fill_left    The frame counter plus one of the last loop whose fill the entry left out, 0 before any.
  */

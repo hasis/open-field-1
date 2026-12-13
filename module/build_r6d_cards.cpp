@@ -1104,7 +1104,7 @@ extern "C" u32 op1f_fill_left OP1F_NAMED("op1f_fill_left");
 // Base 73: the stub's third word, the frame call's ask for the next loop to hold the unit's popups on a screen other
 // than 77 (1) or not (0), for the paint under them (module/build_b73_under.cpp).
 extern "C" u32 op1f_under_hold OP1F_NAMED("op1f_under_hold");
-enum { HOLD_SAID = 16, HOLD_MOVES = 16, MATRIX_WORDS = 9 };
+enum { HOLD_SAID = 16, HOLD_MOVES = 16, MATRIX_WORDS = 9, STOCK_HOLD = 0x10000 };   // STOCK_HOLD + n: the rule's `page` for stock screen n held
 struct HoldMove {                                       // a part op1f_move set, and the matrix it set
     void* part;
     int matrix[MATRIX_WORDS];
@@ -1120,6 +1120,9 @@ static struct {
     u32 first;                                          // the first canvas the frame call saw: `picture` 0; the other 1
     u32 slot;                                           // the slot + 1 of the page in a hold, for its lines
     u32 began, said;                                    // holds begun since the start, and the lines said of them
+    u32 screen;                                         // the stock screen this frame's calls may ask to hold (op1f_screen_hold), 0 none
+    u32 stock;                                          // the slot + 1 that called op1f_screen_hold in this frame, 0 none
+    u32 stock_screen;                                   // the stock screen of the hold going on, for its lines
     HoldMove moves[HOLD_MOVES];                         // the parts op1f_move set last, a ring
     u32 move_next;
 } hold;
@@ -4307,6 +4310,11 @@ extern "C" void op1f_popups_loop(void* screen, u32 time, u32 render) {
         held.frame = frame;
     }
     const u32* screens = held.screens;
+    if (op1f_hold_left(op1f_fill_left, frame + 1u) && op1f_hold_screen != 0 && op1f_hold_screen == (u32)screen) {
+        hold.render_left = frame + 1u;                      // R9 (base 33): the page (or a stock screen held) holds its picture in this frame
+        parts_loop(screen, time, render, frame);            // R12 (base 36): the rectangles the page named, drawn again (a page's only)
+        return;
+    }
     u32 shown = RD32(CURRENT_SCREEN);
     if (shown != (u32)PAGE_SCREEN) {                        // base 73: the stock hold
         u32 k = held.count;
@@ -4325,11 +4333,6 @@ extern "C" void op1f_popups_loop(void* screen, u32 time, u32 render) {
             }
         }
         ((RenderFn)render)(screen, time);
-        return;
-    }
-    if (op1f_hold_left(op1f_fill_left, frame + 1u) && screens != 0 && screens[PAGE_SCREEN] == (u32)screen) {
-        hold.render_left = frame + 1u;                      // R9 (base 33): the page holds its picture in this frame
-        parts_loop(screen, time, render, frame);            // R12 (base 36): the rectangles the page named, drawn again
         return;
     }
     u32 n = held.count;
@@ -4554,8 +4557,10 @@ static OP1F_APART void hold_words(Handed* h, u32 frame, u32 canvas) {
 
 // R9: from the frame call, before any frame function: what this frame's calls may ask is cleared, and the page they
 // may ask for is known (`page`: the slot + 1 of the pack's page this frame names, 0 none).
-static inline void hold_open(u32 page) {
+static inline void hold_open(u32 page, u32 screen) {
     hold.page = page;
+    hold.screen = page == 0 && screen >= (u32)FIRST_SCREEN && screen < (u32)NOTICE_SCREEN ? screen : 0u;   // a stock screen under every popup
+    hold.stock = 0;
     hold.asked = 0;
     hold.redraw = 0;
     parts.asked = 0;                                    // R12 (base 36): and the parts it may name
@@ -4640,19 +4645,38 @@ static OP1F_APART void hold_frame(u32 page, u32 held_now, u32 over) {
     seen.page = page;
     seen.document = s77 != 0 ? ((const u32*)s77)[SCREEN_DOCUMENT] : 0u;
     seen.asked = page != 0 && hold.asked == page ? 1u : 0u;
+    u32 stock = page == 0 && hold.stock != 0 ? hold.screen : 0u;       // a stock screen asked (op1f_screen_hold)
+    u32 sn = 0, drawn = 0;
+    if (stock != 0) {
+        const u32* all = STOCK_SCREENS();
+        sn = all != 0 ? all[stock] : 0u;
+        for (u32 n = (u32)FIRST_SCREEN; sn != 0 && n <= (u32)LAST_SCREEN; ++n)   // any other screen drawn in this frame: a whole picture
+            if (n != stock && all[n] != 0 && byte_of((const u32*)all[n], SCREEN_DRAWN) != 0) drawn = 1;
+        if (sn != 0) {
+            seen.page = STOCK_HOLD + stock;             // never a slot + 1
+            seen.document = sn;
+            seen.asked = 1;
+        }
+    }
     u32 changes = hold.changes;
     u32 asks = page != 0 && parts.asked == page ? 1u : 0u;                      // R12 (base 36): the page asked its parts
     u32 other = changes - hold.changes_seen - (asks != 0 ? parts.own : 0u);    // R12: then its own changes are not counted
     u32 refused = parts.refused + (asks == 0 && parts_plan.rects != 0 ? 1u : 0u);   // R12: rectangles refused, or named with no ask
     parts.refused = refused;
-    seen.whole = hold.redraw != 0 || hold.covered != 0 || over != 0 || other != 0 || refused != 0 ? 1u : 0u;
+    seen.whole = hold.redraw != 0 || hold.covered != 0 || over != 0 || other != 0 || refused != 0 || drawn != 0 ? 1u : 0u;
     seen.held = held_now;
     hold.changes_seen = changes;
     hold.covered = 0;
     hold.page = 0;
+    hold.screen = 0;
     u32 out = op1f_hold_decide(&hold.rule, &seen);
-    op1f_hold_screen = (out & (u32)OP1F_HOLD_KEEP) != 0 ? s77 : 0u;
+    op1f_hold_screen = (out & (u32)OP1F_HOLD_KEEP) != 0 ? (sn != 0 ? sn : s77) : 0u;
     parts_frame(page, asks, out, seen.document, held_now);                     // R12: the plan for the next loop, and line 50
+    if ((out & (u32)OP1F_HOLD_ENDED) != 0 && hold.slot != 0 && hold.stock_screen != 0) {
+        STOCK_LOG(3, LOG_FILE, 70, "screen: '%s' stopped holding stock screen %u: %u frame(s) held, %u drawn whole since it began",
+                  op1f_cards_2.slots[hold.slot - 1u].card->name, hold.stock_screen, hold.rule.held, hold.rule.drawn);
+        hold.slot = 0;
+    }
     if ((out & (u32)OP1F_HOLD_ENDED) != 0 && hold.slot != 0) {
         STOCK_LOG(3, LOG_FILE, 47, "page: '%s' stopped holding its picture: %u frame(s) held, %u drawn whole since it began",
                   op1f_cards_2.slots[hold.slot - 1u].card->name, hold.rule.held, hold.rule.drawn);
@@ -4662,6 +4686,13 @@ static OP1F_APART void hold_frame(u32 page, u32 held_now, u32 over) {
         ++hold.began;
         if (hold.said >= (u32)HOLD_SAID) return;
         ++hold.said;
+        hold.stock_screen = sn != 0 ? stock : 0u;
+        if (sn != 0) {
+            hold.slot = hold.stock;
+            STOCK_LOG(3, LOG_FILE, 69, "screen: '%s' holds stock screen %u's picture from frame to frame; %u time(s) since the start",
+                      op1f_cards_2.slots[hold.slot - 1u].card->name, stock, hold.began);
+            return;
+        }
         hold.slot = page;
         STOCK_LOG(3, LOG_FILE, 46, "page: '%s' holds its picture from frame to frame; %u time(s) since the start",
                   op1f_cards_2.slots[page - 1u].card->name, hold.began);
@@ -4935,7 +4966,7 @@ extern "C" void op1f_cards_frame() {
     state.started = 2;
     hold_words(&handed, now.frame, (u32)now.canvas);        // R9 (base 33): `held` and `picture`
     if (top_was || top.wanted || top.shown) now.canvas = 0; // R16 (base 38): no canvas under the base's top page, nor in the frame it is taken off; `picture` read above, from the frame's word
-    hold_open(page);                                        // R9: the page this frame's calls may ask to hold
+    hold_open(page, now.canvas != 0 && now.disk == 0 ? now.screen : 0u);   // R9: the page this frame's calls may ask to hold (or the stock screen)
     u32 over = top.shown || now.popup != 0 || (stand.named && stand_on_screen) || (shows.named && shows.up) ? 1u : 0u;   // R9: the base's top page, the power popup, the ask's name below (base 57: the hosted page anywhere's too)
     pages.canvas = now.canvas;                              // R1: for the paint helpers, while the frame functions are called
     if (stand.named && stand_on_screen) paint_name(now.canvas, stand.slot, stand.ask, stand.how, fx.placed);   // R3: the ask's name on the blank page, while the stand-in is on the screen (R4c: the base's flag)
@@ -5740,6 +5771,21 @@ extern "C" int op1f_page_hold(const Op1fCard* card, unsigned redraw) {
     if (redraw != 0) hold.redraw = 1;
     return 1;
 }
+
+// A pack's ask to keep the picture of the stock screen the frame names in the next frame (module/build_r6e_card.h,
+// "A stock screen held"): op1f_page_hold's rule, for a pack that paints that screen whole. Taken from the card's own
+// frame function while no pack's page is shown, the canvas is handed and the screen is below the popups (1 to 58):
+// 1. 0 for any other call.
+extern "C" int op1f_screen_hold(const Op1fCard* card, unsigned redraw) OP1F_NAMED("op1f_screen_hold");
+extern "C" int op1f_screen_hold(const Op1fCard* card, unsigned redraw) {
+    int slot = slot_of(card);
+    if (slot < 0 || hold.screen == 0 || state.calling != (u32)slot + 1u) return 0;
+    hold.stock = (u32)slot + 1u;
+    if (redraw != 0) hold.redraw = 1;
+    return 1;
+}
+extern "C" const u32 op1f_screen_hold_1 OP1F_NAMED("op1f_screen_hold_1");
+const u32 op1f_screen_hold_1 = 1;
 
 // R9 (base 33): the mark of a base whose page may hold its picture.
 extern "C" const u32 op1f_hold_1 OP1F_NAMED("op1f_hold_1");

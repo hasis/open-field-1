@@ -1757,6 +1757,27 @@ extern "C" int op1f_paint_copy(void* canvas, int x, int y, int w, int h, unsigne
 // names it.
 extern "C" const unsigned op1f_hold_1 OP1F_NAMED("op1f_hold_1");
 
+// A stock screen held: the same hold for a pack that paints one of the firmware's own screens whole (a look of the
+// tape screen, say). A pack may ask the base to leave out the firmware's clearing and drawing of the screen the frame
+// names (`screen`), as op1f_page_hold does for a page: the frame's `held` and `picture` say the same, and the pack
+// repaints only what changed since the frame with the same `picture`. The base draws the screen whole, for the next
+// three frames, whenever the picture could be other than the one kept: another screen comes, any other of the
+// firmware's screens is drawn in the frame (a popup, a menu, a dialog), the power popup or the base's top page is up,
+// the base changes a document, or the pack asks it (`redraw`). So the firmware's popups are drawn as always, over a
+// picture of the screen drawn whole once they are gone too.
+// The firmware's render of the screen does not run at all in a held frame, and some screens keep things up to date as
+// they draw: the tape screen's view follows the play-head and eases after a scroll there. So hold only while such a
+// screen stands still (the tape stopped, no key or knob for a while), and let it be drawn whole now and then.
+// The pack paints every pixel of the screen it holds, or what it leaves is the firmware's picture of two frames
+// before: it is for a pack that covers the screen, not one that adds to it. Another pack's painting into a held picture
+// also stays until painted over; a pack that holds a screen paints (or calls) what is painted over it.
+// From the card's frame function, while no pack's page is shown (the frame's `page` is 0), the canvas is handed (not
+// 0, not in disk mode) and the screen is one below the popups (1 to 58); ask it in every frame the hold should go on.
+// Answers 1 when the ask is taken, else 0.
+extern "C" int op1f_screen_hold(const Op1fCard* card, unsigned redraw) OP1F_NAMED("op1f_screen_hold");
+// Its mark (a constant 1). A pack that should run on older bases names both weakly and holds nothing there.
+extern "C" const unsigned op1f_screen_hold_1 OP1F_NAMED("op1f_screen_hold_1");
+
 // Base 35: layers (step R11, 2026-11-24). Up to here every word is the earlier bases'; this part only adds behind it,
 // and a pack built for base 34 or earlier runs as before: an effect without the flag below rides as level 8 says, and
 // nothing here is offered unasked.
