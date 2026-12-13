@@ -134,11 +134,12 @@ class UnderPaint(unittest.TestCase):
     def test_the_loop_holds_the_stock_popups_and_keeps_the_page_path(self):
         cards = load("module", "build_r6d_cards.cpp")
         loop = between(cards, 'extern "C" void op1f_popups_loop(void* screen, u32 time, u32 render) {', "\n}\n")
-        stock = between(loop, "u32 shown = RD32(CURRENT_SCREEN);", "if (op1f_hold_left(")
+        stock = between(loop, "u32 shown = RD32(CURRENT_SCREEN);", "u32 n = held.count;")   # the screen hold (op1f_hold_screen) comes before both
+        self.assertLess(loop.index("if (op1f_hold_left("), loop.index("u32 shown = RD32(CURRENT_SCREEN);"))
         for s in ("if (shown != (u32)PAGE_SCREEN) {", "op1f_under_hold != 0", "for (u32 number = (u32)NOTICE_SCREEN; number <= (u32)LAST_SCREEN; ++number) {",
                   "if (number == (u32)PAGE_SCREEN || number <= shown) break;", "held.under = frame + 1u;", "((RenderFn)render)(screen, time);"):
             self.assertIn(s, stock, s)
-        page = loop[loop.index("if (op1f_hold_left("):]
+        page = loop[loop.index("u32 n = held.count;"):]
         self.assertIn("for (u32 number = (u32)HELD_FIRST; number <= (u32)LAST_SCREEN; ++number) {", page)   # 60 to 85 over a page, as before
         self.assertNotIn("NOTICE_SCREEN", page)
         draw = between(cards, "static OP1F_APART u32 held_draw(u32 page) {", "\n}\n")
