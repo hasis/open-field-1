@@ -1123,6 +1123,7 @@ static struct {
     u32 screen;                                         // the stock screen this frame's calls may ask to hold (op1f_screen_hold), 0 none
     u32 stock;                                          // the slot + 1 that called op1f_screen_hold in this frame, 0 none
     u32 stock_screen;                                   // the stock screen of the hold going on, for its lines
+    u32 inputs;                                         // input.down + up + turns at the last frame call: a change wakes a stock screen's hold
     HoldMove moves[HOLD_MOVES];                         // the parts op1f_move set last, a ring
     u32 move_next;
 } hold;
@@ -4645,6 +4646,7 @@ static OP1F_APART void hold_frame(u32 page, u32 held_now, u32 over) {
     seen.page = page;
     seen.document = s77 != 0 ? ((const u32*)s77)[SCREEN_DOCUMENT] : 0u;
     seen.asked = page != 0 && hold.asked == page ? 1u : 0u;
+    const u32 inputs = input.down + input.up + input.turns;
     u32 stock = page == 0 && hold.stock != 0 ? hold.screen : 0u;       // a stock screen asked (op1f_screen_hold)
     u32 sn = 0, drawn = 0;
     if (stock != 0) {
@@ -4652,6 +4654,9 @@ static OP1F_APART void hold_frame(u32 page, u32 held_now, u32 over) {
         sn = all != 0 ? all[stock] : 0u;
         for (u32 n = (u32)FIRST_SCREEN; sn != 0 && n <= (u32)LAST_SCREEN; ++n)   // any other screen drawn in this frame: a whole picture
             if (n != stock && all[n] != 0 && byte_of((const u32*)all[n], SCREEN_DRAWN) != 0) drawn = 1;
+        if (inputs != hold.inputs) drawn = 1;            // any key down / up or turn the base saw since the last frame, taken by a
+                                                        // pack or not: the firmware's render runs again (a turn a pack takes may
+                                                        // still change what the screen shows: markers' zoom of the tape screen)
         if (sn != 0) {
             seen.page = STOCK_HOLD + stock;             // never a slot + 1
             seen.document = sn;
@@ -4666,6 +4671,7 @@ static OP1F_APART void hold_frame(u32 page, u32 held_now, u32 over) {
     seen.whole = hold.redraw != 0 || hold.covered != 0 || over != 0 || other != 0 || refused != 0 || drawn != 0 ? 1u : 0u;
     seen.held = held_now;
     hold.changes_seen = changes;
+    hold.inputs = inputs;
     hold.covered = 0;
     hold.page = 0;
     hold.screen = 0;
