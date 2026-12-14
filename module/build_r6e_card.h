@@ -1777,6 +1777,13 @@ extern "C" const unsigned op1f_hold_1 OP1F_NAMED("op1f_hold_1");
 extern "C" int op1f_screen_hold(const Op1fCard* card, unsigned redraw) OP1F_NAMED("op1f_screen_hold");
 // Its mark (a constant 1). A pack that should run on older bases names both weakly and holds nothing there.
 extern "C" const unsigned op1f_screen_hold_1 OP1F_NAMED("op1f_screen_hold_1");
+// A stock screen busy: any pack that paints something passing over a stock screen (a flash, a popup, timed words)
+// says so in every frame it changes it, from any of its callbacks. The base then holds no picture of the screen in that
+// frame nor the three after it, so another pack's hold (op1f_screen_hold) keeps the picture from after the change, not
+// one with the flash on it. Answers 1, or 0 for a card that is not loaded.
+extern "C" int op1f_screen_busy(const Op1fCard* card) OP1F_NAMED("op1f_screen_busy");
+// Its mark (a constant 1). A pack that should run on older bases names op1f_screen_busy weakly and calls it only there.
+extern "C" const unsigned op1f_screen_busy_1 OP1F_NAMED("op1f_screen_busy_1");
 
 // Base 35: layers (step R11, 2026-11-24). Up to here every word is the earlier bases'; this part only adds behind it,
 // and a pack built for base 34 or earlier runs as before: an effect without the flag below rides as level 8 says, and

@@ -159,6 +159,8 @@
     "op1f_hold_1",
     "op1f_screen_hold",
     "op1f_screen_hold_1",
+    "op1f_screen_busy",
+    "op1f_screen_busy_1",
     "op1f_layer_start",
     "op1f_layer_end",
     "op1f_layer_page",

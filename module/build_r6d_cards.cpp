@@ -1104,7 +1104,7 @@ extern "C" u32 op1f_fill_left OP1F_NAMED("op1f_fill_left");
 // Base 73: the stub's third word, the frame call's ask for the next loop to hold the unit's popups on a screen other
 // than 77 (1) or not (0), for the paint under them (module/build_b73_under.cpp).
 extern "C" u32 op1f_under_hold OP1F_NAMED("op1f_under_hold");
-enum { HOLD_SAID = 16, HOLD_MOVES = 16, MATRIX_WORDS = 9, STOCK_HOLD = 0x10000, INPUT_CALM_MS = 2000 };   // STOCK_HOLD + n: the rule's `page` for stock screen n held
+enum { HOLD_SAID = 16, HOLD_MOVES = 16, MATRIX_WORDS = 9, STOCK_HOLD = 0x10000 };   // STOCK_HOLD + n: the rule's `page` for stock screen n held
 struct HoldMove {                                       // a part op1f_move set, and the matrix it set
     void* part;
     int matrix[MATRIX_WORDS];
@@ -1124,7 +1124,7 @@ static struct {
     u32 stock;                                          // the slot + 1 that called op1f_screen_hold in this frame, 0 none
     u32 stock_screen;                                   // the stock screen of the hold going on, for its lines
     u32 inputs;                                         // input.down + up + turns at the last frame call: a change wakes a stock screen's hold
-    u32 input_ms;                                       // state.ms of the last frame call that saw one: no stock hold for INPUT_CALM_MS after it
+    u32 busy;                                           // a pack called op1f_screen_busy since the last frame call: no stock hold
     HoldMove moves[HOLD_MOVES];                         // the parts op1f_move set last, a ring
     u32 move_next;
 } hold;
@@ -4648,7 +4648,6 @@ static OP1F_APART void hold_frame(u32 page, u32 held_now, u32 over) {
     seen.document = s77 != 0 ? ((const u32*)s77)[SCREEN_DOCUMENT] : 0u;
     seen.asked = page != 0 && hold.asked == page ? 1u : 0u;
     const u32 inputs = input.down + input.up + input.turns;
-    if (inputs != hold.inputs) hold.input_ms = state.ms;   // before the stock test below: this frame's input counts
     u32 stock = page == 0 && hold.stock != 0 ? hold.screen : 0u;       // a stock screen asked (op1f_screen_hold)
     u32 sn = 0, drawn = 0;
     if (stock != 0) {
@@ -4656,10 +4655,11 @@ static OP1F_APART void hold_frame(u32 page, u32 held_now, u32 over) {
         sn = all != 0 ? all[stock] : 0u;
         for (u32 n = (u32)FIRST_SCREEN; sn != 0 && n <= (u32)LAST_SCREEN; ++n)   // any other screen drawn in this frame: a whole picture
             if (n != stock && all[n] != 0 && byte_of((const u32*)all[n], SCREEN_DRAWN) != 0) drawn = 1;
-        if (state.ms - hold.input_ms < (u32)INPUT_CALM_MS) drawn = 1;   // a key down / up or turn the base saw in the last 2 s, taken by a pack
-                                                        // or not: the firmware's render runs (a turn a pack takes may still change what
-                                                        // the screen shows: markers' zoom of the tape screen), and what packs flash
-                                                        // over it after the input (the zoom's VIEW / LANES words) is cleared when it ends
+        if (inputs != hold.inputs) drawn = 1;            // any key down / up or turn the base saw since the last frame, taken by a
+                                                        // pack or not: the firmware's render runs again (a turn a pack takes may
+                                                        // still change what the screen shows: markers' zoom of the tape screen)
+        if (hold.busy != 0) drawn = 1;                  // a pack is changing what it paints over the screen (op1f_screen_busy): the
+                                                        // picture is held only from three frames after its last call
         if (sn != 0) {
             seen.page = STOCK_HOLD + stock;             // never a slot + 1
             seen.document = sn;
@@ -4675,6 +4675,7 @@ static OP1F_APART void hold_frame(u32 page, u32 held_now, u32 over) {
     seen.held = held_now;
     hold.changes_seen = changes;
     hold.inputs = inputs;
+    hold.busy = 0;
     hold.covered = 0;
     hold.page = 0;
     hold.screen = 0;
@@ -5795,6 +5796,18 @@ extern "C" int op1f_screen_hold(const Op1fCard* card, unsigned redraw) {
 }
 extern "C" const u32 op1f_screen_hold_1 OP1F_NAMED("op1f_screen_hold_1");
 const u32 op1f_screen_hold_1 = 1;
+
+// A pack's word that it is changing what it paints over the stock screen (module/build_r6e_card.h, "A stock screen
+// busy"): a flash, a popup, timed words. The frame is drawn whole, and the rule's three after the last call, so a hold
+// keeps the picture from after the change. From any of the card's callbacks; 1, or 0 for a card not loaded.
+extern "C" int op1f_screen_busy(const Op1fCard* card) OP1F_NAMED("op1f_screen_busy");
+extern "C" int op1f_screen_busy(const Op1fCard* card) {
+    if (slot_of(card) < 0) return 0;
+    hold.busy = 1;
+    return 1;
+}
+extern "C" const u32 op1f_screen_busy_1 OP1F_NAMED("op1f_screen_busy_1");
+const u32 op1f_screen_busy_1 = 1;
 
 // R9 (base 33): the mark of a base whose page may hold its picture.
 extern "C" const u32 op1f_hold_1 OP1F_NAMED("op1f_hold_1");
