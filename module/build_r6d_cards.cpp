@@ -1976,8 +1976,9 @@ static inline void crumb_frame(u32 frame, u32 ms, u32 screen) {
 // The display thread: a kick (one store to WDOG_STAT) at the top of every frame. On only after WDOG_AFTER_MS of
 // frames (so not in the start, the packs' loading, nor a door's apply at a start) and while the disk mode is closed,
 // the power popup is down and the door is idle; off (WDEN 0xAD) as soon as one of them is not. The key thread never
-// kicks it: a display thread stuck in a pack's frame call is exactly the hang it is for, and 4 s is about six times
-// the longest gap between two frames in the unit's logs (672 ms).
+// kicks it: a display thread stuck in a pack's frame call is exactly the hang it is for. 30 s, not 4: a multi-track
+// tape edit holds the frames for seconds (a 7 track lift about 8 s on the unit). A gap over 2000 ms is said (line 71),
+// measured by the watchdog's own count, as the cycle counter wraps every 10.7 s.
 // ponytail: SCLK0 taken as CCLK / 4 (CGU_DIV CSEL 2, SYSSEL 4, S0SEL 2 on the unit), checked at the start, no division.
 enum : u32 {
     WDOG_CTL = 0x20046000u, WDOG_CNT = 0x20046004u, WDOG_STAT = 0x20046008u, WDOG_DISABLED = 0xad0u,   // WDEN (11:4) 0xAD: off; any other value: on
@@ -1985,7 +1986,7 @@ enum : u32 {
     SEC_GCTL = 0x20004000u, SEC_FCTL = 0x20004010u, SEC_FSTAT = 0x20004014u, SEC_SCTL_0 = 0x20004800u, SEC_SOURCES = 106,
     SEC_EN = 1u, SEC_FCTL_SREN = 1u << 6, SEC_FSTAT_ACT = 1u << 9, SEC_SCTL_FEN = 1u << 1, SEC_SCTL_SEN = 1u << 2, SEC_WDOG = 3,
     CGU_DIV = 0x2000200cu,
-    WDOG_MS = 4000, WDOG_AFTER_MS = 15000, WDOG_COUNT = WDOG_MS * (CYCLES_PER_MS / 4),
+    WDOG_MS = 30000, WDOG_AFTER_MS = 15000, WDOG_COUNT = WDOG_MS * (CYCLES_PER_MS / 4),
     WDOG_SAY_MS = 1000,                                 // line 67's on said once it has run this long; its off only after an on said
 };
 #ifndef OP1F_WDOG_TEST_SPIN
@@ -2041,10 +2042,19 @@ static OP1F_APART void wdog_start() {
     crumb_set(CRUMB_WDOG, 1);
 #endif
 }
+// The ms since the last kick if over 2000, else 0. `left` is WDOG_STAT, counting down from `count`; 100000 SCLK0 a ms.
+static inline u32 wdog_gap_ms(u32 count, u32 left) {
+    u32 gone = count - left, ms = 0;
+    if (left == 0 || gone < 2001u * 100000u) return 0;   // 0: expired, never read by a running unit (op1emu reads 0)
+    while (gone >= 100000u) { gone -= 100000u; ++ms; }  // no division; only after a long gap
+    return ms;
+}
 static inline void wdog_frame(u32 ms) {
 #ifndef OP1F_HOST
     int want = ms >= (u32)WDOG_AFTER_MS && RD32(DISK_OPEN) == 0 && RD8(POWER_POPUP_SHOWN) == 0 && op1f_door_idle();
     if (wdog_on && want) {
+        u32 gap = wdog_gap_ms(WDOG_COUNT, RD32(WDOG_STAT));
+        if (gap) STOCK_LOG(1, LOG_FILE, 71, "display: no frame for %u ms", gap);
         WR32(WDOG_STAT, 0);                             // the kick: WDOG_STAT reloaded from WDOG_CNT
         if (!wdog_told && ms - wdog_on_at >= (u32)WDOG_SAY_MS) {
             wdog_told = 1;
