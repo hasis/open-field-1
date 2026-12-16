@@ -9,6 +9,7 @@
 #include <cassert>
 #include <string>
 #include "../../../module/build_r6_seq.cpp"
+volatile u32 op1f_usage_seq[128];                      // base 76: the usage unit's per-card tick total (a stand-in)
 #include "seq_sim_r5.h"
 
 static Op1fCard A, B;

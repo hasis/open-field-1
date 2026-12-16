@@ -92,6 +92,10 @@ class Usage(unittest.TestCase):
             text = load("module", source)
             self.assertEqual(text.count(add), 1, (source, add))
 
+    def test_one_tick_count_per_sequencer_call(self):
+        text = load("module", "build_r6_seq.cpp")             # base 76: both places that count a tick count it for the usage too
+        self.assertEqual(text.count("++op1f_usage_seq[reg[n].slot];"), 2)
+
 
     def test_base_77_free_for_packs_and_the_live_render_marked(self):
         recipe = load("packs", "base.json")
