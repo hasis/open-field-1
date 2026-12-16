@@ -166,6 +166,13 @@ static void op1f_tapes_note(u32 kind, int src, int dst) {   // the test's way in
 extern "C" void op1f_tapes_made() OP1F_NAMED("op1f_tapes_made");
 extern "C" void op1f_tapes_made() { made = made + 1; }
 
+// A copy a pack made itself, without the firmware's clone (vtape 8 makes every copy of TE's CLONE itself and loads it
+// with flag 0): the pack calls this from the key thread, as the clone's hook does, with the tapes' indexes 0 to 7.
+extern "C" void op1f_tapes_copied(int src, int dst) OP1F_NAMED("op1f_tapes_copied");
+extern "C" void op1f_tapes_copied(int src, int dst) {
+    if ((u32)src < (u32)TAPES && (u32)dst < (u32)TAPES) clone_hand(src, dst);
+}
+
 static int same(const char* a, const char* b) {
     while (*a && *a == *b) { ++a; ++b; }
     return *a == *b;

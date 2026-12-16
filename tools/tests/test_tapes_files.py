@@ -20,6 +20,11 @@ class FilesPerTape(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("tapes host test: ok", done.stdout)
 
+    def test_a_pack_copy_is_exported(self):
+        import json
+        with open(os.path.join(ROOT, "packs", "base.json")) as f:
+            self.assertEqual(json.load(f)["exports"].count("op1f_tapes_copied"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -95,6 +95,16 @@ int main() {
     assert(noted == 3);
     op1f_tapes_frame();                                                             // two between two frames: the last one
     assert(noted == 4 && told_count == 4 && told[3][0] == OP1F_TAPES_COPIED && told[3][2] == 3);
+    // A copy a PACK makes itself (vtape 8: every copy of TE's CLONE is its own, TE's clone at 0x8d4fb908 never runs and
+    // the copy is loaded with flag 0, so neither the clone's hook nor tapes_made fires): the pack tells the base.
+    mock_disk["user/pf/markers/tape2.txt"] = "two";
+    op1f_tapes_copied(1, 7);                                                        // tape 2 -> tape 8
+    op1f_tapes_frame();
+    assert(mock_disk["user/pf/markers/tape8.txt"] == "two" && noted == 5);
+    assert(told_count == 5 && told[4][0] == OP1F_TAPES_COPIED && told[4][1] == 2 && told[4][2] == 8);
+    op1f_tapes_copied(8, 0); op1f_tapes_copied(0, -1);                              // out of range: not noted
+    op1f_tapes_frame();
+    assert(noted == 5 && told_count == 5);
     clone_to = 0;
     noted = carried = 3;
     told_count = 0;
